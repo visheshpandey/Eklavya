@@ -15,7 +15,7 @@
   <header class="lv-head">
     <div>
       <h1>Eklavya <em>students</em></h1>
-      <p class="lv-sub">Everyone who signed up, and what each person has done. Owner only.</p>
+      <p class="lv-sub">Everyone who signed up, and what each person has done. Click a student for everything. Owner only.</p>
     </div>
     <div class="lv-status" id="ad-count" role="status" hidden></div>
   </header>
@@ -44,6 +44,13 @@
           <tbody id="ad-body"></tbody>
         </table>
       </div>
+    </section>
+    <section class="lv-card" id="ad-detail" hidden aria-labelledby="ad-detail-title">
+      <div class="ad-tools">
+        <h2 id="ad-detail-title">Student</h2>
+        <button type="button" id="ad-close">Close</button>
+      </div>
+      <div id="ad-detail-body"></div>
     </section>
   </main>
 

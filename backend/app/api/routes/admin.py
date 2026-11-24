@@ -33,6 +33,12 @@ def students(request: Request):
     return JSONResponse({"students": admin_students.students()}, headers=NO_STORE)
 
 
+@router.get("/api/admin/students/{user_id}")
+def student(user_id: int, request: Request):
+    _require_key(request)
+    return JSONResponse(admin_students.detail(user_id), headers=NO_STORE)
+
+
 @router.get("/api/admin/export")
 def export(request: Request):
     _require_key(request)

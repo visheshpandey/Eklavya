@@ -32,3 +32,11 @@ test('dates', () => {
   assert.equal(joined(null), 'before tracking');
   assert.equal(joined('2026-11-20 08:00:00'), '20 Nov 2026');
 });
+
+test('voice session and quiz accuracy text', async () => {
+  const { voiceLine, accuracyText } = await import('../js/lib/admin-view.js');
+  assert.equal(voiceLine({ minutes: 12, mode: 'tutor', language: 'hinglish', turns: 9 }), '12 min · tutor · hinglish · 9 turns');
+  assert.equal(voiceLine({ minutes: null, mode: null, language: 'hindi', turns: 0 }), 'not closed · hindi · 0 turns');
+  assert.equal(accuracyText({ answered: 3, correct: 2, accuracy: 67 }), '67% (2 of 3 correct)');
+  assert.equal(accuracyText({ answered: 0, correct: 0, accuracy: null }), '–');
+});

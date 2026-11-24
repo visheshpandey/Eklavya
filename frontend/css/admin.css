@@ -18,3 +18,12 @@
 .ad-mono { font-family: var(--font-mono, monospace); font-size: 13px; word-break: break-all; }
 .ad-empty { text-align: center; color: var(--ink-3); padding: 24px 10px; }
 .ad-gate button:focus-visible, .ad-tools button:focus-visible, .ad-gate input:focus-visible, .ad-tools input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.ad-click { cursor: pointer; }
+.ad-click:hover td, .ad-click:focus-visible td { background: var(--surface-2); }
+.ad-click:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+#ad-detail-body { display: grid; gap: 18px; }
+.ad-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 24px; margin: 0; }
+.ad-facts dt { font-size: 13px; color: var(--ink-3); }
+.ad-facts dd { margin: 2px 0 0; font-weight: 600; word-break: break-word; }
+.ad-block h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.ad-block ul { margin: 0; padding-left: 18px; color: var(--ink-2); display: grid; gap: 4px; }

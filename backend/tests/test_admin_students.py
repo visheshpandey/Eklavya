@@ -69,3 +69,24 @@ def test_lists_real_accounts_only_and_never_secrets(monkeypatch):
     assert people["dev@example.com"]["sign_in"] == ["Google"] and people["dev@example.com"]["activity"]["questions"] == 1
     assert people["dev@example.com"]["last_active"] == "2026-11-22 10:00:00"
     assert "SECRET" not in res.text and "password_hash" not in res.text and "google_sub" not in res.text
+
+
+def test_one_student_in_detail_without_what_they_typed(monkeypatch):
+    uid = db.execute("INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)", ("Kavya", "kavya@example.com", "H", "2026-11-01 08:00:00"))
+    doc = db.execute("INSERT INTO documents (user_id, file_name, uploaded_at) VALUES (?, ?, ?)", (uid, "dbms-unit1.pdf", "2026-11-02 09:00:00"))
+    topic = db.execute("INSERT INTO topics (document_id, topic_name) VALUES (?, ?)", (doc, "Normalization"))
+    db.execute("INSERT INTO learner_mastery (user_id, topic_id, mastery_score) VALUES (?, ?, ?)", (uid, topic, 72.4))
+    for ok in (1, 1, 0):
+        db.execute("INSERT INTO quiz_attempts (user_id, topic_id, is_correct, answered_at) VALUES (?, ?, ?, ?)", (uid, topic, ok, "2026-11-03 10:00:00"))
+    db.execute("INSERT INTO voice_sessions (user_id, started_at, ended_at, mode, language, turns) VALUES (?, ?, ?, ?, ?, ?)",
+               (uid, "2026-11-03 11:00:00", "2026-11-03 11:12:00", "tutor", "hinglish", 9))
+    db.execute("INSERT INTO doubts (user_id, question, answer, topic, grounded, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+               (uid, "my private question text", "private answer text", "Normalization", 1, "2026-11-03 12:00:00"))
+    client = _client(monkeypatch)
+    assert client.get(f"/api/admin/students/{uid}").status_code == 401
+    body = client.get(f"/api/admin/students/{uid}", headers={"X-Admin-Key": KEY}).json()
+    assert body["email"] == "kavya@example.com" and body["quiz"] == {"answered": 3, "correct": 2, "accuracy": 67}
+    assert body["voice"][0]["minutes"] == 12 and body["notes"][0]["file"] == "dbms-unit1.pdf" and body["mastery"] == [{"topic": "Normalization", "score": 72}]
+    assert body["timeline"][0]["what"] == "asked a question about Normalization" and any("dbms-unit1.pdf" in e["what"] for e in body["timeline"])
+    assert "private question text" not in str(body) and "private answer text" not in str(body) and "password_hash" not in str(body) and "google_sub" not in str(body)
+    assert client.get("/api/admin/students/999999", headers={"X-Admin-Key": KEY}).status_code == 404

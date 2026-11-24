@@ -24,6 +24,12 @@ export function joined(stamp) {
 /** Most recently active first; students who have never done anything go last, newest account first among them. */
 export const byRecent = (students = []) => [...students].sort((a, b) => (b.last_active || '').localeCompare(a.last_active || '') || b.id - a.id);
 
+/** "12 min · tutor · hinglish · 9 turns" for one voice session; a session still open (or never closed) has no minutes. */
+export const voiceLine = (v) => [v.minutes ? `${v.minutes} min` : 'not closed', v.mode, v.language, `${v.turns} turns`].filter(Boolean).join(' · ');
+
+/** "67% (2 of 3 correct)", or a dash when the student has not answered a quiz question. */
+export const accuracyText = (quiz = {}) => (quiz.accuracy == null ? '–' : `${quiz.accuracy}% (${quiz.correct} of ${quiz.answered} correct)`);
+
 /** The one-line summary of what a student has done, e.g. "12 questions · 5 quiz answers"; only non-zero parts. */
 export function doneText(activity = {}) {
   const parts = [['questions', 'questions'], ['quiz_answers', 'quiz answers'], ['voice_sessions', 'voice sessions'], ['notes', 'notes'], ['flashcards', 'flashcards'], ['mock_exams', 'mock exams']]
