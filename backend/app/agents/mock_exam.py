@@ -13,6 +13,7 @@ from app.agents import evaluation, quiz
 from app.agents.logger import log_agent
 from app.errors import BadRequestError, LLMError, NotFoundError
 
+MAX_TOP_UPS = 3          # topics Gemini writes new questions for when an exam starts
 GRACE_SECONDS = 120   # a late submit (slow network, a sleeping phone) is still accepted for this long
 
 
@@ -35,12 +36,14 @@ def start(user_id: int, count: int = 10, minutes: int = 15) -> dict:
     topics = topics[:count]                       # more topics than questions: the weakest ones get a question each
     per_topic = math.ceil(count / len(topics))
     picked = []
+    top_ups = 0
     for topic in topics:
-        stored = db.query("SELECT id, options FROM quiz_questions WHERE topic_id = ?", (topic["id"],))
-        if len(stored) < per_topic:
-            quiz.warm_up(topic["id"], per_topic)   # best effort: a topic Gemini cannot write for just gives fewer
-            stored = db.query("SELECT id, options FROM quiz_questions WHERE topic_id = ?", (topic["id"],))
-        picked += [(topic, q) for q in random.sample(stored, min(per_topic, len(stored)))]
+        rows, unseen = quiz.ranked(user_id, topic["id"])
+        if len(unseen) < per_topic and top_ups < MAX_TOP_UPS:   # best effort, and only a few topics per exam so it starts quickly
+            top_ups += 1
+            if quiz.top_up(user_id, topic["id"], per_topic):
+                rows, unseen = quiz.ranked(user_id, topic["id"])
+        picked += [(topic, q) for q in rows[:per_topic]]   # questions this student has not met come first
     if not picked:
         raise BadRequestError("Could not get questions for your topics right now. Try again in a minute.")
     random.shuffle(picked)

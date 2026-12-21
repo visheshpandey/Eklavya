@@ -67,7 +67,10 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
         found["severity"] = severity_for(confidence)
     row = db.one("SELECT mastery_score FROM learner_mastery WHERE user_id = ? AND topic_id = ?", (user_id, topic_id))
     before = retry_of["mastery_before"] if retry_of else (row["mastery_score"] if row else 50.0)
-    after = update_mastery(before, is_correct, confidence)
+    again = is_correct and bool(db.one(   # the same question already solved earlier (not the attempt being replaced)
+        "SELECT id FROM quiz_attempts WHERE user_id = ? AND question_id = ? AND is_correct = 1 AND id != ?",
+        (user_id, question_id, retry_of["attempt_id"] if retry_of else 0)))
+    after = update_mastery(before, is_correct, confidence, repeat=again)
     db.execute(
         "INSERT INTO learner_mastery (user_id, topic_id, mastery_score, confidence_score) VALUES (?, ?, ?, ?) "
         "ON CONFLICT(user_id, topic_id) DO UPDATE SET mastery_score = excluded.mastery_score, "

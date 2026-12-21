@@ -4,7 +4,6 @@ Questions are stored with a per-wrong-option misconception so grading can name t
 root error without another LLM call (and the demo keeps working if the LLM is down).
 """
 import logging
-import random
 
 from app import db
 from app.agents.logger import log_agent
@@ -32,6 +31,26 @@ def weakest_topic(user_id: int, document_id: int = None):
     return rows[0] if rows else None
 
 
+def ranked(user_id: int, topic_id: int, exclude=()):
+    """The topic's questions in the order this student should meet them, and the ids they have never seen.
+
+    Never seen first, then questions they last answered wrong, then ones they solved (the one solved longest ago first).
+    One picker for the quiz, the voice test and the mock exam, so a second test does not repeat the first.
+    """
+    rows = db.query("SELECT * FROM quiz_questions WHERE topic_id = ? ORDER BY id", (topic_id,))
+    last = {}
+    for a in db.query("SELECT question_id, is_correct, answered_at FROM quiz_attempts "
+                      "WHERE user_id = ? AND topic_id = ? AND question_id IS NOT NULL ORDER BY answered_at, id", (user_id, topic_id)):
+        last[a["question_id"]] = (1 if a["is_correct"] else 2, str(a["answered_at"]))   # the latest answer wins
+    skip = set(exclude)
+
+    def key(q):
+        tier, when = (0, "") if q["id"] not in last else (last[q["id"]][0] ^ 3, last[q["id"]][1])   # wrong (1) before solved (2)
+        return tier, when, q["id"]
+    rows = sorted((q for q in rows if q["id"] not in skip), key=key)
+    return rows, {q["id"] for q in rows if q["id"] not in last}
+
+
 def _public(q, topic_name):
     """Question as the student sees it: never includes the answer or misconceptions."""
     return {"question_id": q["id"], "topic_id": q["topic_id"], "topic": topic_name,
@@ -45,6 +64,9 @@ def _generate_with_llm(topic_id: int, count: int, difficulty: str):
         return []
     chunks = retrieval.retrieve(topic["document_id"], topic["topic_name"], k=4)
     context = "\n\n".join(c["text"] for c in chunks) or topic["topic_name"]
+    known = [r["question"] for r in db.query("SELECT question FROM quiz_questions WHERE topic_id = ? ORDER BY id DESC LIMIT 25", (topic_id,))]
+    already = ("\nQuestions that already exist for this topic. Do not repeat or reword any of them; ask about other ideas or other angles:\n"
+               + "\n".join(f"- {q[:160]}" for q in known) + "\n") if known else ""
     source = ("using standard college-level knowledge of this topic (the notes below are a syllabus that only names it; keep to how it is taught there)"
               if retrieval.is_outline(chunks) else "using ONLY the notes below")
     prompt = f"""Write exactly {count} {difficulty}-level multiple-choice questions about "{topic['topic_name']}", {source}.
@@ -58,7 +80,7 @@ Return JSON:
 }}]}}
 Every wrong option must have a misconceptions entry. Make wrong options plausible, each reflecting a different wrong belief.
 Use DIFFERENT numbers and examples from the ones in the notes (a question must not repeat a worked example from the notes, or the student only has to copy it). Ask about the idea, with fresh values.
-
+{already}
 Notes:
 {context}"""
     data = llm_json(SYSTEM, prompt, temperature=0.6)
@@ -94,16 +116,25 @@ def warm_up(topic_id: int, count: int = 3) -> None:
         log.warning("Could not pre-write questions for topic %s: %s", topic_id, exc)
 
 
+def top_up(user_id: int, topic_id: int, need: int, difficulty: str = "Medium") -> bool:
+    """Make sure `need` questions this student has never seen exist (best effort: if Gemini is down the old ones are served)."""
+    unseen = len(ranked(user_id, topic_id)[1])
+    if unseen >= need:
+        return False
+    try:
+        return bool(_generate_with_llm(topic_id, need - unseen, difficulty))
+    except LLMError as exc:
+        log.warning("Could not write new questions for topic %s: %s", topic_id, exc)
+        return False
+
+
 def generate(user_id: int, topic_id: int, count: int = 5, difficulty: str = "Medium"):
-    """POST /api/quiz/generate: stored questions first, LLM top-up if fewer than `count`."""
+    """POST /api/quiz/generate: questions the student has not met first; Gemini writes new ones when those run short."""
     topic = access.own_topic(user_id, topic_id)   # only the student's own topics: questions are made from their notes
-    rows = db.query("SELECT * FROM quiz_questions WHERE topic_id = ? ORDER BY id", (topic_id,))
-    topped_up = False
-    if len(rows) < count:
-        topped_up = bool(_generate_with_llm(topic_id, count - len(rows), difficulty))
-        if not topped_up and not rows:
-            raise LLMError("Gemini returned no usable questions for this topic.")
-        rows = db.query("SELECT * FROM quiz_questions WHERE topic_id = ? ORDER BY id", (topic_id,))
+    topped_up = top_up(user_id, topic_id, count, difficulty)
+    rows, _ = ranked(user_id, topic_id)
+    if not rows:
+        raise LLMError("Gemini returned no usable questions for this topic.")
     chosen = rows[:count]
     log_agent(user_id, "quiz", f"Quiz requested for {topic['topic_name']} ({difficulty}, {count})",
               f"Served {len(chosen)} questions", "Gemini generated new questions" if topped_up else "Used stored questions", 0.8)
@@ -112,8 +143,8 @@ def generate(user_id: int, topic_id: int, count: int = 5, difficulty: str = "Med
 
 def next_question(user_id: int, topic_id: int = None, exclude=None):
     """Contract for P3: the next question on the weakest (or given) topic, skipping `exclude` ids
-    (questions already asked this session). Tops up with Gemini when the topic has none left.
-    Returns None when no question can be found."""
+    (questions already asked this session). Prefers questions the student has not seen and asks Gemini for
+    new ones when none are left. Returns None when no question can be found."""
     exclude = set(exclude or [])
     if topic_id is None:
         w = weakest_topic(user_id)
@@ -123,19 +154,10 @@ def next_question(user_id: int, topic_id: int = None, exclude=None):
     topic = access.find_topic(user_id, topic_id)
     if not topic:
         return None
-
-    def fresh():
-        rows = db.query("SELECT * FROM quiz_questions WHERE topic_id = ? ORDER BY id", (topic_id,))
-        return [q for q in rows if q["id"] not in exclude]
-
-    rows = fresh()
-    if not rows:
-        _generate_with_llm(topic_id, 3, "Medium")
-        rows = fresh()
+    rows, unseen = ranked(user_id, topic_id, exclude)
+    if not unseen:
+        if top_up(user_id, topic_id, len(exclude) + 3):
+            rows, unseen = ranked(user_id, topic_id, exclude)
     if not rows:
         return None
-    solved = {r["question_id"] for r in db.query(
-        "SELECT DISTINCT question_id FROM quiz_attempts WHERE user_id = ? AND topic_id = ? AND is_correct = 1",
-        (user_id, topic_id))}
-    pool = [q for q in rows if q["id"] not in solved] or rows
-    return _public(pool[0], topic["topic_name"])
+    return _public(rows[0], topic["topic_name"])

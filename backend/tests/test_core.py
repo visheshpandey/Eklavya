@@ -88,7 +88,8 @@ def test_full_demo_journey():
 
     # wrong answer -> named misconception, mastery drops, mission targets Precision
     r = client.post("/api/quiz/submit", json={"question_id": q[0]["question_id"], "student_answer": "A", "confidence": 0.8}).json()
-    assert r["is_correct"] is False and r["misconception"]["label"] == "definition_mixup"
+    stored = db.loads(db.one("SELECT misconceptions FROM quiz_questions WHERE id = ?", (q[0]["question_id"],))["misconceptions"], {})
+    assert r["is_correct"] is False and r["misconception"]["label"] == stored["A"]["label"]   # the question served first is the one the student has not met
     assert r["misconception"]["severity"] == "high" and r["mastery_after"] < r["mastery_before"] == 38
     m = client.post("/api/missions/generate", json={}).json()
     assert m["topic"] == "Precision" and m["priority"] == "High" and m["duration_minutes"] == 15
