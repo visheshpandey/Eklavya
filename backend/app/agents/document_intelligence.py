@@ -20,9 +20,9 @@ MAX_WINDOWS = 5   # a very long file: topics come from its first five 60k-charac
 WINDOW_WORKERS = 3
 
 
-SLIDES_NOTE = ("\nThese notes are slides, one after another, and each slide's title comes first. A topic is an idea the slides teach: usually a "
-               "slide title, or several slides on one idea. Do NOT make a topic out of each bullet line, and ignore the rule about "
-               "listing every short item.\n")
+SLIDES_NOTE = ("\nThese notes are slides: each starts with a line like '--- Slide 3 ---', then its title and its bullet lines. A topic is an "
+               "idea that one slide or several slides teach, named like the slide title. Never make a topic out of a bullet line: the "
+               "bullets of a slide belong to that slide's topic. This overrides the rule about keeping every short item.\n")
 
 
 def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False):
@@ -42,9 +42,14 @@ def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False):
     return list(dict.fromkeys(names))[:limit]
 
 
-def _windows(text: str, pages):
+def _windows(text: str, pages, slides: bool = False):
     """The file cut into parts of at most TOPIC_TEXT_CHARS, at page (or paragraph) ends: [(text, last page number or None)]."""
-    units = [(p.number, par) for p in pages for par in p.text.split("\n\n") if par.strip()] if pages else [(None, par) for par in text.split("\n\n") if par.strip()]
+    if slides and pages:   # a slide stays in one piece and is labelled, so its bullets are seen as part of it
+        units = [(p.number, f"--- Slide {p.number} ---\n{p.text}") for p in pages if p.text.strip()]
+    elif pages:
+        units = [(p.number, par) for p in pages for par in p.text.split("\n\n") if par.strip()]
+    else:
+        units = [(None, par) for par in text.split("\n\n") if par.strip()]
     windows, buf, size, last = [], [], 0, None
     for number, unit in units:
         if buf and size + len(unit) > TOPIC_TEXT_CHARS:
@@ -60,7 +65,7 @@ def _windows(text: str, pages):
 
 def _topics_of_file(text: str, pages, slides: bool = False):
     """Topic names from the whole file, a part at a time. Returns (names, notice or None)."""
-    windows = _windows(text, pages)
+    windows = _windows(text, pages, slides)
     notice = None
     if len(windows) > MAX_WINDOWS:
         reached = windows[MAX_WINDOWS - 1][1]
