@@ -1,7 +1,8 @@
 // Subjects: one card per subject with its exam date, "ready" estimate, units and files; a "New subject" form; a subject picker for uploads.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { backend, notes, notifier } from '../core.js';
 import { useT } from '../hooks.js';
+import { openWritten } from './WrittenPractice.jsx';
 
 /** Runs a subject call and hands its new overview to the screen; a failure shows as the usual toast. */
 function useChange(setOverview) {
@@ -29,6 +30,46 @@ function examText(subject, t) {
   if (n < 0) return t('subj.past');
   if (n === 0) return t('subj.today');
   return t(n === 1 ? 'subj.daysLeft.one' : 'subj.daysLeft', { n });
+}
+
+/** Old question papers of a subject: add one (file or pasted text), see what is asked most, practise it in writing. */
+function Papers({ subject }) {
+  const { t } = useT();
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [text, setText] = useState('');
+  const file = useRef(null);
+  const load = () => backend.paperAnalysis(subject.id).then(setData).catch(() => {});
+  useEffect(() => { load(); }, [subject.id]);
+  const add = async (task) => {
+    setBusy(true);
+    try { const made = await task(); notifier.success(t('papers.found', { n: made.questions })); setText(''); setPasting(false); await load(); } catch (err) { notifier.error(err); } finally { setBusy(false); }
+  };
+  return (
+    <div className="papers">
+      <h3 className="subject-sub">{t('papers.title')}</h3>
+      {data && data.papers_total === 0 && <p className="hint">{t('papers.none')}</p>}
+      {data?.topics.map((tp) => (
+        <div key={tp.topic_id ?? tp.topic} className="paper-row"><span>{tp.topic}</span><small>{t('papers.asked', { n: tp.papers, total: data.papers_total, marks: tp.marks })}</small>
+          {tp.topic_id && <button className="btn btn-quiet btn-sm" type="button" onClick={() => openWritten({ topicId: tp.topic_id })}>{t('wr.practise')}</button>}</div>
+      ))}
+      {data?.missing_from_notes.length > 0 && <p className="hint">{`${t('papers.missing')}: ${data.missing_from_notes.map((m) => m.topic).join(', ')}`}</p>}
+      {data?.repeated.length > 0 && <><strong>{t('papers.repeated')}</strong>{data.repeated.map((r) => <div key={r.question} className="paper-row"><span>{r.question}</span><small>{t('papers.times', { n: r.times })}</small></div>)}</>}
+      {data?.papers.map((p) => <div key={p.id} className="paper-row"><span>{`${p.title}${p.year ? ` (${p.year})` : ''}`}</span>
+        <button className="btn btn-danger-quiet btn-sm" type="button" aria-label={`${t('papers.remove')}: ${p.title}`} onClick={async () => { await backend.deletePaper(p.id); load(); }}>{t('papers.remove')}</button></div>)}
+      {data?.papers_total > 0 && <p className="hint">{t('papers.note')}</p>}
+      <div className="subject-add">
+        <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => file.current.click()}>{busy ? t('papers.reading') : t('papers.upload')}</button>
+        <button className="btn btn-secondary btn-sm" type="button" disabled={busy} aria-expanded={pasting} onClick={() => setPasting(!pasting)}>{t('papers.paste')}</button>
+        {subject.topics_total > 0 && <button className="btn btn-primary btn-sm" type="button" onClick={() => openWritten({ subjectId: subject.id })}>{t('wr.practiseSubject')}</button>}
+        <input ref={file} type="file" hidden accept=".pdf,.pptx,.docx,.txt,.md,image/*" aria-label={t('papers.upload')} onChange={(e) => { const [f] = e.target.files; e.target.value = ''; if (f) add(() => backend.uploadPaper(f, subject.id)); }} />
+      </div>
+      {pasting && <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 30) add(() => backend.paperText(subject.id, text)); }}>
+        <textarea className="field" rows={6} maxLength={400000} required minLength={30} aria-label={t('papers.paste')} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>{t('subj.add')}</button></form>}
+    </div>
+  );
 }
 
 function Subject({ subject, subjects, change }) {
@@ -79,6 +120,7 @@ function Subject({ subject, subjects, change }) {
             </select>)}
         </div>
       ))}
+      <Papers subject={subject} />
       {subject.files.length === 0 && <button className="btn btn-danger-quiet" type="button" onClick={() => change(() => backend.deleteSubject(subject.id))}>{t('subj.delete')}</button>}
     </article>
   );

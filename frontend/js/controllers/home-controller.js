@@ -3,6 +3,7 @@
 import { actions } from '../state/actions.js';
 import { t } from '../lib/strings.js';
 import { masteryHistory } from '../lib/mastery-history.js';
+import { flushRatings, isOfflineError, pendingRatings, queueRating, saveCards, savedCards } from '../lib/offline.js';
 
 /**
  * @param {object} deps
@@ -69,7 +70,16 @@ export function createHomeController({ store, backend, notifier, userId, onMaste
     }),
     /** The cards due today across all topics (review mode). An empty list on failure, with the error shown. */
     dueCards: async () => {
-      try { return (await backend.dueCards()).cards; } catch (err) { notifier.error(err); return []; }
+      try {
+        await flushRatings((id, knew, hard) => backend.reviewCard(id, knew, hard));   // ratings made offline go first
+        const { cards } = await backend.dueCards();
+        saveCards(cards);
+        return cards;
+      } catch (err) {
+        if (isOfflineError(err) && savedCards().length) return savedCards();   // no network: the last copy keeps working
+        notifier.error(err);
+        return [];
+      }
     },
     /** Rate one card (Got it / Hard / Again). Returns the server's answer {box, due_on, due_count}, or null when it could not be saved. */
     rateCard: async (cardId, knew, hard = false) => {
@@ -84,7 +94,14 @@ export function createHomeController({ store, backend, notifier, userId, onMaste
           onMastery();
         }
         return result;
-      } catch (err) { notifier.error(err); return null; }
+      } catch (err) {
+        if (isOfflineError(err)) {   // no network: the rating waits on the phone and is sent when the network is back
+          queueRating(cardId, knew, hard);
+          return { queued: true, pending: pendingRatings().length, due_on: knew && !hard ? '9999-12-31' : null };
+        }
+        notifier.error(err);
+        return null;
+      }
     },
     /** Every card the student has, for a practice round (a mock round does not change the schedule). */
     allCards: async () => {

@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS subjects (
 CREATE TABLE IF NOT EXISTS units (
     id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER, position INTEGER DEFAULT 0, name TEXT
 );
+CREATE TABLE IF NOT EXISTS lesson_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, session_id INTEGER, topic_id INTEGER, title TEXT, points TEXT, hard TEXT,
+    next_step TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS papers (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, subject_id INTEGER, title TEXT, year TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
@@ -49,6 +53,10 @@ CREATE TABLE IF NOT EXISTS written_attempts (
 );
 CREATE TABLE IF NOT EXISTS reports (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, ref_id INTEGER, message TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS revision_sheets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, subject_id INTEGER, unit_id INTEGER, content TEXT, notes_hash TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER, topic_id INTEGER,
@@ -186,6 +194,7 @@ MIGRATIONS = (
     ("topics", "unit_id", "INTEGER"),                 # the unit of the subject this topic sits in (NULL = not in a unit)
     ("users", "course", "TEXT"),                      # e.g. "B.Tech CSE"
     ("users", "semester", "TEXT"),
+    ("boards", "session_id", "INTEGER"),
     ("voice_sessions", "study_mode", "TEXT"),
     ("voice_sessions", "topic_id", "INTEGER"),
     ("users", "plan_snapshot", "TEXT"),               # the plan the planner agent last built (JSON), to see which days were missed

@@ -12,3 +12,5 @@ body > *:not(#printPack) { display: none !important; }
 #printPack dt { font-weight: 700; margin-top: 8pt; }
 #printPack dd { margin: 2pt 0 0 12pt; }
 @page { margin: 16mm; }
+#printPack .pack-sheet { break-inside: avoid-page; page-break-after: always; }
+#printPack .pack-sheet ul { margin: 2pt 0 6pt 14pt; padding: 0; }

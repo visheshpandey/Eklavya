@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, bus, home, notes } from '../../core.js';
 import { Markdown } from '../../ui/Markdown.jsx';
+import { Report, openWritten } from '../../ui/WrittenPractice.jsx';
+import { useT } from '../../hooks.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 function ExamDialog({ onClose, onDone }) {
+  const { t } = useT();
   const dialog = useRef(null);
   const [stage, setStage] = useState('setup');   // setup | busy | exam | report
   const [exam, setExam] = useState(null);
@@ -78,13 +81,14 @@ function ExamDialog({ onClose, onDone }) {
             <p className="exam-score">{`${report.percent}%`}</p>
             <p className="hint">{`${report.correct} of ${report.total} right, ${report.answered} answered${report.seconds ? `, ${clock(report.seconds)} used` : ''}`}</p>
             <p>{report.weak_topics.length ? `Work on next: ${report.weak_topics.join(', ')}.` : 'Every topic is looking solid.'}</p>
-            <ul className="list">{report.topics.map((tp) => <li className="exam-topic" key={tp.topic}><span>{tp.topic}</span><strong>{`${tp.correct}/${tp.total}`}</strong></li>)}</ul>
+            <ul className="list">{report.topics.map((tp) => <li className="exam-topic" key={tp.topic}><span>{tp.topic}</span><strong>{`${tp.correct}/${tp.total}`}</strong>{tp.correct < tp.total && <button className="btn btn-quiet btn-sm" type="button" onClick={() => { close(); openWritten({ topicId: tp.topic_id }); }}>{t('wr.practise')}</button>}</li>)}</ul>
             <details className="doubt"><summary>Review every question</summary>
               {report.review.map((item) => (
                 <div key={item.position} className={`exam-review ${item.is_correct ? 'is-right' : 'is-wrong'}`}>
                   <div className="exam-q"><Markdown className="md q-md" text={`${item.position}. ${item.question}`} /></div>
                   <p className="hint">{item.answer ? `You chose ${item.answer}. Correct: ${item.correct}.` : `Not answered. Correct: ${item.correct}.`}</p>
                   {item.explanation && <p className="hint">{item.explanation}</p>}
+                  <Report kind="quiz" refId={item.question_id} />
                 </div>
               ))}
             </details>

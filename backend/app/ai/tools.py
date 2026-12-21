@@ -170,6 +170,7 @@ class ToolContext:
     debate_id: Optional[int] = None
     debate_rounds: list = field(default_factory=list)  # debate: one argument_score dict per student argument
     current_question: Optional[dict] = None      # quiz: the question on screen {question, options, number}, kept so a reconnect can repeat it
+    session_id: Optional[int] = None             # the voice session row, so a saved board belongs to its lesson
     typed_answer_until: float = 0.0              # monotonic time until which a tapped or typed letter may be graded (spoken letters are never accepted in a test)
 
     def name_of(self, topic_id: Optional[int]) -> str:
@@ -324,8 +325,8 @@ async def show_board(ctx: ToolContext, **args):
         return {"shown": False, "error": str(e)}
     # saved BEFORE it is shown: if the call ends the moment a board appears, the study pack still has it
     try:
-        await asyncio.to_thread(db.execute, "INSERT INTO boards (user_id, topic_id, title, kind, data) VALUES (?, ?, ?, ?, ?)",
-                                (ctx.user_id, ctx.focus_topic_id, card["title"], card["kind"], db.dumps(card)))
+        await asyncio.to_thread(db.execute, "INSERT INTO boards (user_id, topic_id, title, kind, data, session_id) VALUES (?, ?, ?, ?, ?, ?)",
+                                (ctx.user_id, ctx.focus_topic_id, card["title"], card["kind"], db.dumps(card), ctx.session_id))
     except Exception:  # noqa: BLE001 - a failed save must not stop the board from showing
         log.exception("Could not save the whiteboard")
     await ctx.emit({"type": "board", **card})

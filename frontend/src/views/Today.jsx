@@ -12,6 +12,7 @@ import { SESSION_MODE } from '../../js/lib/protocol.js';
 import { getUser } from '../../js/lib/session.js';
 import { agentLine, replanNote } from '../../js/lib/planner.js';
 import { Icon } from '../ui/Icon.jsx';
+import { openCram } from '../ui/CramDialog.jsx';
 import { useHeroBook } from '../motion.js';
 
 const QUOTES = [
@@ -177,6 +178,8 @@ function Plan({ today }) {
   return (
     <div id="todayMore" className="today">
       {chips}
+      {today.cram && <section className="block cram-card" aria-labelledby="cram-card-title"><h3 id="cram-card-title">{t('cram.title')}</h3><p>{t('cram.card')}</p>
+        <button className="btn btn-primary" type="button" onClick={openCram}>{t('cram.open')}</button></section>}
       <section className="today-plan" aria-labelledby="today-plan-title">
         <div className="today-plan-head"><h3 id="today-plan-title">{t('today.plan')}</h3>{today.plan_minutes > 0 && <span className="hint">{t('today.planMinutes', { n: today.plan_minutes })}</span>}</div>
         {today.plan.length ? (

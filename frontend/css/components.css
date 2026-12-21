@@ -511,3 +511,41 @@
 .subject-file .field { max-width: 14rem; }
 .onb-about { display: grid; gap: var(--s-2); }
 .onb-subject { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
+
+/* Written practice */
+.written-dialog { max-width: min(42rem, 94vw); width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); }
+.written-dialog::backdrop { background: rgba(10, 20, 30, .5); }
+.wr-body { display: grid; gap: var(--s-3); padding: var(--s-4); max-height: 90vh; overflow: auto; }
+.wr-marks { display: flex; gap: var(--s-2); flex-wrap: wrap; border: 0; padding: 0; }
+.wr-marks legend { font-size: var(--text-sm); margin-bottom: var(--s-1); }
+.wr-marks .btn[aria-pressed="true"] { background: var(--surface-3); border-color: var(--line-strong); }
+.wr-meta { display: flex; gap: var(--s-1); flex-wrap: wrap; margin: 0; }
+.wr-question { font-weight: 600; margin: 0; }
+.wr-tools { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); }
+.wr-score { font-size: 1.6rem; font-weight: 700; margin: 0; }
+.wr-result h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.wr-result small { color: var(--ink-3); font-size: var(--text-sm); }
+.wr-item { border-top: 1px solid var(--line); padding-top: var(--s-3); display: grid; gap: var(--s-2); }
+.papers { display: grid; gap: var(--s-2); }
+.paper-row { display: flex; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; font-size: var(--text-sm); }
+
+/* Past lessons */
+.lessons { display: grid; gap: var(--s-2); margin-top: var(--s-5); }
+.lesson { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lesson-head { display: flex; justify-content: space-between; gap: var(--s-2); width: 100%; min-height: var(--tap); padding: var(--s-2) var(--s-3); text-align: left; background: none; border: 0; cursor: pointer; }
+.lesson-head small { color: var(--ink-3); font-size: var(--text-sm); }
+.lesson-body { padding: 0 var(--s-3) var(--s-3); display: grid; gap: var(--s-1); }
+.lesson-body h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.lesson-acts { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); align-items: center; }
+.minutes-left { margin: 0; }
+
+/* Night before the exam */
+.cram-card { background: var(--surface-2); border-radius: 12px; padding: var(--s-4); }
+.cram-plan, .cram-sheets { display: grid; gap: var(--s-2); }
+.cram-hour h3, .cram-sheet h3 { margin: var(--s-2) 0 var(--s-1); }
+.cram-hour ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.cram-block { display: flex; gap: var(--s-2); align-items: baseline; flex-wrap: wrap; padding: var(--s-1) var(--s-2); border-radius: 8px; background: var(--surface-2); }
+.cram-block.is-break { background: transparent; color: var(--ink-3); border: 1px dashed var(--line); }
+.cram-block small, .cram-time { font-size: var(--text-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cram-sheet { border: 1px solid var(--line); border-radius: 12px; padding: var(--s-3); }
+.cram-sheet h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }

@@ -183,3 +183,8 @@ class ReportProblem(BaseModel):
     kind: str = Field(max_length=20)       # question | marks | answer | other
     ref_id: int | None = None
     message: str = Field(default="", max_length=1000)
+
+
+class CramRequest(BaseModel):
+    hours: float = Field(gt=0, le=16)
+    subject_id: int | None = None

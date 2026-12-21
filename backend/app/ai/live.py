@@ -27,6 +27,8 @@ from app.ai import prompts
 from app.ai.tools import ToolContext, ask_quiz_question, dispatch, tools_for
 from app.domain import echo, language_check
 from app.domain.scoring import VIVA_QUESTIONS
+from app.agents import lesson_notes
+from app.services import student_context, voice_limit
 from app.config import settings
 
 log = logging.getLogger(__name__)
@@ -58,6 +60,8 @@ RESUME_SECONDS = 10 * 60   # how long a dropped call can be picked up again wher
 _resumable: dict = {}      # token -> (expires_at, user_id, state): one entry per call that ended without the student ending it
 RESUME_FIELDS = ("asked_ids", "results", "current_question_id", "current_question", "mission_refreshed", "viva_id",
                  "viva_question", "viva_answers", "debate_id", "debate_rounds")
+_BACKGROUND: set = set()   # tasks that outlive the call (holding them keeps them from being collected)
+WRAP_UP_SECONDS = 90   # the tutor is asked to close the lesson this long before the call is cut
 RECONNECTS = 1   # a dropped Gemini connection is retried once, invisibly, before the student is asked to reconnect
 # The browser maps these codes to friendly text in its own language; the message is the English fallback. Raw provider
 # text (exceptions, JSON) is logged on the server and never sent.
@@ -146,7 +150,7 @@ def debate_plan(topic_name: str, side: str, motion: str) -> str:
 
 
 def build_system_prompt(language: str, topics: list, mode: str = "free", focus_topic: Optional[dict] = None,
-                        debate: Optional[dict] = None, tutor: str = "mentor") -> str:
+                        debate: Optional[dict] = None, tutor: str = "mentor", student_note: str = "") -> str:
     persona = "persona_eklavya.md"
     plan = ""
     if focus_topic and mode in ("learn", "test"):
@@ -166,6 +170,7 @@ def build_system_prompt(language: str, topics: list, mode: str = "free", focus_t
             .replace("{{SESSION_PLAN}}", plan)
             + (f"\n\n# Your personality in this session\n{TUTORS.get(tutor, TUTORS['mentor'])['style']}\n"
                if persona == "persona_eklavya.md" else "")
+            + (f"\n\n# What you already know about this student (private context: use it naturally, never read it out or list it)\n{student_note}\n" if student_note else "")
             + "\n\n" + rules
             + "\n\n" + prompts.load("prompt_safety.md"))
 
@@ -295,6 +300,8 @@ class LiveTutorSession:
         self.shown = {"user": False, "tutor": False}   # a partial bubble for this role is on screen and needs a final
         self.turns = 0
         self.session_id = None
+        self.time_allowed = float(settings.session_cap_seconds)   # the shorter of the call limit and the minutes left today
+        self.student_note = ""   # what the tutor knows about this student (services/student_context)
         self.closed = False
         self.started = time.monotonic()   # the session time limit counts across reconnects
         self.token = secrets.token_urlsafe(12)   # lets the browser pick this call up again after its own connection drops
@@ -513,6 +520,10 @@ class LiveTutorSession:
             await asyncio.to_thread(db.execute, sql, args)   # normally off the event loop, which also answers every voice socket
         except RuntimeError:   # the executor is already shutting down (server stopping): write it directly, it is one tiny UPDATE
             db.execute(sql, args)
+        if self.turns >= lesson_notes.MIN_TURNS and self.session_id:   # the notes are written after the call has closed, so they never slow the voice
+            task = asyncio.create_task(asyncio.to_thread(lesson_notes.write_quietly, self.user_id, self.session_id))
+            _BACKGROUND.add(task)
+            task.add_done_callback(_BACKGROUND.discard)
 
     def restore(self, state: dict) -> None:
         """Pick a dropped call up again: the questions asked, graded answers, viva marks and debate rounds come back."""
@@ -561,7 +572,7 @@ class LiveTutorSession:
 
     async def _connected(self, resume: bool):
         """One connection to Gemini, from handshake to the end of the call (or until it drops, which raises)."""
-        prompt = build_system_prompt(self.language, self.topics, self.mode, self.focus_topic, self.debate, self.tutor)
+        prompt = build_system_prompt(self.language, self.topics, self.mode, self.focus_topic, self.debate, self.tutor, self.student_note)
         resume = resume or self.resumed
         async with self.connect(prompt, tools_for(self.mode), voice=voice_for(self.tutor)) as session:
             if resume:
@@ -579,13 +590,16 @@ class LiveTutorSession:
                 elif self.focus_topic and self.mode in ("viva", "revise"):
                     await self.emit({"type": "phase", "phase": self.mode, "topic": self.focus_topic["topic_name"]})
                 await session.send_realtime_input(text=opening_message(self.language, self.mode, self.focus_topic))
-            remaining = max(1.0, settings.session_cap_seconds - (time.monotonic() - self.started))
+            remaining = max(1.0, min(settings.session_cap_seconds, self.time_allowed) - (time.monotonic() - self.started))
             tasks = [asyncio.create_task(self._gemini_to_browser(session)),
                      asyncio.create_task(self._browser_to_gemini(session)),
-                     asyncio.create_task(asyncio.sleep(remaining))]
+                     asyncio.create_task(asyncio.sleep(remaining)),
+                     asyncio.create_task(self._wrap_up(session, remaining))]
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for t in done:
+                    if t is tasks[3]:
+                        continue
                     if t is tasks[2]:
                         await self.emit({"type": "error", "code": "session_limit", "retryable": False,
                                          "message": ERROR_MESSAGES["session_limit"]})
@@ -598,10 +612,26 @@ class LiveTutorSession:
                     t.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
 
+    def _seconds_allowed(self) -> float:
+        """The call ends at the call limit or when today's voice minutes run out, whichever comes first."""
+        return min(float(settings.session_cap_seconds), max(60.0, voice_limit.minutes_left(self.user_id) * 60))
+
+    async def _wrap_up(self, session, remaining: float):
+        """About 90 seconds before the call is cut, the tutor is told to close the lesson properly instead of being cut off mid-sentence."""
+        await asyncio.sleep(max(0.0, remaining - WRAP_UP_SECONDS))
+        if self.closed or remaining <= WRAP_UP_SECONDS:
+            return
+        lang = LANGUAGE_NAMES.get(self.language, "Hinglish")
+        await session.send_realtime_input(text=(f"[Time is almost up: about a minute is left. In {lang}, finish the idea you are on, give a two-line "
+                                                "summary of what the student learned, name one thing to practise next, and say a warm goodbye. Do not start anything new.]"))
+
     async def run(self):
+        self.time_allowed = await asyncio.to_thread(self._seconds_allowed)
+        self.student_note = await asyncio.to_thread(student_context.note, self.user_id, self.mode)
         self.session_id = await asyncio.to_thread(
             db.execute, "INSERT INTO voice_sessions (user_id, mode, language, study_mode, topic_id) VALUES (?, ?, ?, ?, ?)",
             (self.user_id, "gemini-live", self.language, self.mode, self.focus_topic["id"] if self.focus_topic else None))
+        self.ctx.session_id = self.session_id
         try:
             attempt = 0
             while True:

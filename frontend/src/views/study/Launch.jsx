@@ -7,6 +7,7 @@ import { selectDashboard, selectSelectedTopicId } from '../../../js/state/select
 import { angleToFront, easeAngle, frontIndex, helpLine, orbitPositions, orbitRadius, orbitTag, pickChoices, turnBy } from '../../../js/lib/orbit.js';
 import { MASTERY_HELP } from '../../../js/lib/progress-text.js';
 import { SESSION_MODE } from '../../../js/lib/protocol.js';
+import { openWritten } from '../../ui/WrittenPractice.jsx';
 
 const MODES = ['learn', 'test', 'revise', 'viva', 'debate', 'free'];
 
@@ -123,6 +124,9 @@ export function Launch() {
             <span className="serif-sm">{t(`pg.${mode}`)}</span><p>{t(`pg.${mode}Text`)}</p><span className="mono">{t(`pg.${mode}Tag`)}</span>
           </button>
         ))}
+        <button className="mode" type="button" data-mode="written" disabled={!topics.length} onClick={() => openWritten({ topicId: selected ?? topics[0]?.topic_id })}>
+          <span className="serif-sm">{t('wr.title')}</span><p>{t('wr.writtenText')}</p><span className="mono">{t('wr.writtenTag')}</span>
+        </button>
       </div>
     </div>
   );

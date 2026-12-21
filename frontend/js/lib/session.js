@@ -1,5 +1,7 @@
 // Who is using the app: a login token from the backend, or "guest" (a private guest for this browser). Kept in this browser only.
 // Every read and write is guarded: storage can be blocked (private windows), and the app must still start as a guest.
+import { clearOffline } from './offline.js';
+
 const TOKEN_KEY = 'eklavya.token';
 const USER_KEY = 'eklavya.user';
 const GUEST_KEY = 'eklavya.guest';
@@ -43,6 +45,7 @@ export function chooseGuest() {
 
 export function signOut() {
   resetGuide();
+  clearOffline();   // the next person on this phone must not find the last student's cards
   write(TOKEN_KEY, null);
   write(USER_KEY, null);
   write(GUEST_KEY, null);

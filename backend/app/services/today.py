@@ -12,6 +12,7 @@ from app.services.study_plan import exam_plan, usable_exam
 REVISE_MINUTES = 5
 LEARN_MINUTES = 10
 MAX_DUE_IN_PLAN = 2
+CRAM_DAYS = 2   # an exam this close (or closer) shows the cram plan
 MODE_NAMES = {"learn": "Lesson", "test": "Voice test", "debate": "Debate", "viva": "Viva practice",
               "revise": "Quick revision", "free": "Conversation"}
 
@@ -103,6 +104,7 @@ def _payload(user_id, user, day, topics, due, plan):
         "goal": goal.progress(goal.actions_on(user_id, day)),
         "exam_date": exam,
         "exam_days_left": (exam_day - day).days if exam_day else None,
+        "cram": bool(exam_day and topics and 0 <= (exam_day - day).days <= CRAM_DAYS),   # the exam is close: Today offers the night-before plan
         "cards_total": db.one("SELECT COUNT(*) AS n FROM flashcards WHERE user_id = ?", (user_id,))["n"],
         "cards_due": db.one("SELECT COUNT(*) AS n FROM flashcards WHERE user_id = ? AND (due_on IS NULL OR due_on <= ?)",
                             (user_id, day.isoformat()))["n"],

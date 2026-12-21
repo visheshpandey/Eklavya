@@ -21,6 +21,13 @@ def minutes_today(user_id: int, now: datetime | None = None) -> float:
     return total
 
 
+def minutes_left(user_id: int, now: datetime | None = None) -> float:
+    """Voice minutes the student still has today (the shared demo student has no limit: a large number)."""
+    if user_id == settings.demo_user_id:
+        return float(settings.daily_voice_minutes)
+    return max(0.0, settings.daily_voice_minutes - minutes_today(user_id, now))
+
+
 def reached(user_id: int, now: datetime | None = None) -> bool:
     """The shared demo student is the fallback when a private guest cannot be made: everyone would share one limit, so it has none."""
     if user_id == settings.demo_user_id:

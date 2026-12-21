@@ -15,6 +15,18 @@ function Block({ title, rows }) {
   return <div className="ad-block"><h3>{title}</h3><ul>{(rows.length ? rows : ['Nothing yet']).map((text, i) => <li key={i}>{text}</li>)}</ul></div>;
 }
 
+function Reports() {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { get('/api/admin/reports', saved()).then((res) => res.json()).then((d) => setRows(d.reports)).catch(() => setRows([])); }, []);
+  if (!rows) return null;
+  return (
+    <section className="lv-card" aria-labelledby="ad-reports-title">
+      <h2 id="ad-reports-title">{`Problems reported (${rows.length})`}</h2>
+      <Block title="Newest first" rows={rows.map((r) => `${r.created_at} · student ${r.user_id} · ${r.kind}${r.question ? ` · "${r.question.slice(0, 80)}" (${r.marks} marks)` : ''}${r.message ? ` · ${r.message}` : ''}`)} />
+    </section>
+  );
+}
+
 function Detail({ id, onClose }) {
   const [d, setD] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -116,6 +128,7 @@ function Admin() {
           </section>
         )}
         {students && open != null && <Detail id={open} onClose={() => setOpen(null)} />}
+        {students && <Reports />}
       </main>
     </>
   );

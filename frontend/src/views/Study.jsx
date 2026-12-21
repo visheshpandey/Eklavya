@@ -6,6 +6,7 @@ import { selectSessionActive, selectSessionMission, selectVoiceStatus } from '..
 import { focusTargetFor, isWorking } from '../../js/lib/study-focus.js';
 import { VOICE_WAIT_MS } from '../../js/lib/voice-wait.js';
 import { Launch } from './study/Launch.jsx';
+import { Lessons, MinutesLeft } from './study/Lessons.jsx';
 import { Stage } from './study/Stage.jsx';
 import { DebateScore, QuizCard, SummaryCard, TopicHeader, VivaCard, Whiteboard } from './study/Cards.jsx';
 import { Convo } from './study/Convo.jsx';
@@ -95,6 +96,7 @@ export default function Study() {
     <section ref={panel} id="panel-study" className={`panel${working ? ' is-working' : ''}`} role="tabpanel" aria-labelledby="tab-study">
       <Tips typing={input === 'type'} />
       <InputSwitch input={input} onChange={choose} />
+      <MinutesLeft />
       <Launch />
       <TopicHeader />
       <div className="study-grid" ref={grid}>
@@ -109,6 +111,7 @@ export default function Study() {
         </div>
         <Convo />
       </div>
+      {status === 'idle' && <Lessons />}
     </section>
   );
 }

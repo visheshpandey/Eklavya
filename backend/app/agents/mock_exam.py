@@ -112,7 +112,7 @@ def report(user_id: int, exam_id: int) -> dict:
     review = []
     for item in items:
         q = db.one("SELECT options, explanation FROM quiz_questions WHERE id = ?", (item["question_id"],))
-        review.append({"position": item["position"], "topic": item["topic"], "question": item["question"],
+        review.append({"position": item["position"], "question_id": item["question_id"], "topic": item["topic"], "question": item["question"],
                        "answer": item["answer"], "correct": item["correct"], "is_correct": bool(item["is_correct"]),
                        "options": db.loads(q["options"], []) if q else [], "explanation": q["explanation"] if q else ""})
     total = exam["total"] or 0

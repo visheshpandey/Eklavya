@@ -28,3 +28,17 @@ export function buildPack({ dashboard, mission, boards, cards, date = new Date()
       el('dl', {}, cards.flatMap((c) => [el('dt', { text: `${c.topic}: ${c.front}` }), el('dd', { text: c.back })]))) : null,
   ];
 }
+
+/** The printable one-page sheets of a subject as DOM. ``words`` holds the labels (so they follow the student's language). */
+export function buildSheets({ subject, sheets, words, date = new Date() }) {
+  return [
+    el('h1', { text: `${subject}: ${words.title}` }),
+    el('p', { class: 'pack-date', text: date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) }),
+    sheets.map((sheet) => el('section', { class: 'pack-sheet' }, el('h2', { text: sheet.title }),
+      sheet.definitions.length ? el('div', {}, el('h3', { text: words.definitions }), el('dl', {}, sheet.definitions.flatMap((d) => [el('dt', { text: d.term }), el('dd', { text: d.meaning })]))) : null,
+      sheet.formulas.length ? el('div', {}, el('h3', { text: words.formulas }), el('ul', {}, sheet.formulas.map((f) => el('li', { text: f })))) : null,
+      sheet.must_know.length ? el('div', {}, el('h3', { text: words.mustKnow }), el('ul', {}, sheet.must_know.map((m) => el('li', { text: m })))) : null,
+      sheet.asked.length ? el('div', {}, el('h3', { text: words.askedQs }), el('ul', {}, sheet.asked.map((q) => el('li', { text: `${q.question} (${q.marks})` })))) : null,
+      sheet.mistakes.length ? el('div', {}, el('h3', { text: words.mistakes }), el('ul', {}, sheet.mistakes.map((m) => el('li', {}, el('strong', { text: `${m.topic}: ` }), m.text)))) : null)),
+  ];
+}
