@@ -8,3 +8,6 @@ requests
 python-dotenv
 python-multipart
 tzdata
+python-pptx
+python-docx
+pypdfium2

@@ -1,21 +1,21 @@
-"""POST /api/upload-document: read a PDF/TXT (scanned PDFs are read by Gemini), a photo of notes, or pasted text; chunk it,
-extract topics. POST /api/import-link: notes from a YouTube video or a web article."""
+"""POST /api/upload-document: read a PDF, PowerPoint, Word, Markdown or text file (scanned pages are read by Gemini), a photo
+of notes, or pasted text; chunk it, extract topics. POST /api/import-link: notes from a YouTube video or a web article."""
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app import auth
 from app.agents.document_intelligence import ingest_document
-from app.ai.gemini import IMAGE_TYPES, read_image, read_pdf
 from app.api.schemas import LinkRequest
 from app.config import settings
-from app.domain.pdf import extract_text, pdf_title
+from app.domain.pdf import Page
 from app.errors import BadRequestError, PayloadTooLargeError
 from app.services.documents import delete_document
+from app.services.file_reader import read_upload
 from app.services.links import notes_from_link
 
 router = APIRouter()
-MIN_TEXT_CHARS = 50     # below this, a photo or scanned PDF was not read properly
 MIN_TOPIC_CHARS = 3
+MAX_PASTE_CHARS = 400_000   # what a pasted box can hold: about a 150-page book
 
 
 @router.post("/api/upload-document")
@@ -25,27 +25,19 @@ async def upload_document(file: UploadFile = File(None), text: str = Form(None),
         if len(raw) > settings.max_upload_mb * 1024 * 1024:
             raise PayloadTooLargeError(f"File is larger than {settings.max_upload_mb} MB.")
         name = file.filename or "notes"
-        metadata_title = pdf_title(raw) if name.lower().endswith(".pdf") else None
-        image_type = IMAGE_TYPES.get(name.rsplit(".", 1)[-1].lower()) if "." in name else None
-        if image_type:   # a photographed page: Gemini writes out its text
-            content = await run_in_threadpool(read_image, raw, image_type)
-            if len(content.strip()) < MIN_TEXT_CHARS:
-                raise BadRequestError("Could not read study notes in this photo. Try a sharper, well-lit photo of the page.")
-        else:
-            content = await run_in_threadpool(extract_text, name, raw)   # PDF parsing is CPU-bound
-            if name.lower().endswith(".pdf") and len(content.strip()) < MIN_TEXT_CHARS:   # no text layer: scanned pages
-                content = await run_in_threadpool(read_pdf, raw)
-                if len(content.strip()) < MIN_TEXT_CHARS:
-                    raise BadRequestError("Could not read study notes in this PDF. Try clearer scans, or photos of the pages.")
-    elif text:
-        name, content, metadata_title = "pasted-notes.txt", text, None
+        read = await run_in_threadpool(read_upload, name, raw)   # parsing is CPU-bound and Gemini reads block: keep both off the event loop
+        pages, notices, metadata_title = read.pages, read.notices, read.title
+    elif text and text.strip():
+        name, notices, metadata_title = "pasted-notes.txt", [], None
+        pages = [Page(None, text[:MAX_PASTE_CHARS].strip())]
     else:
         raise BadRequestError("Upload a file or paste some text.")
+    content = "\n\n".join(page.text for page in pages if page.text.strip())
     if len(content.strip()) < MIN_TOPIC_CHARS:   # one word is a whole topic: "Paging" is enough
         raise BadRequestError("Could not read enough text from this.")
     # ingest calls Gemini (blocking): keep it off the event loop that also serves the voice WebSocket
     extra = {"metadata_title": metadata_title} if metadata_title else {}
-    return await run_in_threadpool(lambda: ingest_document(user_id, name, content, **extra))
+    return await run_in_threadpool(lambda: ingest_document(user_id, name, content, pages=pages, notices=notices, **extra))
 
 
 @router.delete("/api/documents/{document_id}")

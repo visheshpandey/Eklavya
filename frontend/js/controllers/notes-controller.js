@@ -72,6 +72,16 @@ export function createNotesController({ store, backend, notifier, userId, endSes
       onUploaded(result, file.name);
     }),
 
+    /** Notes the student pasted. Resolves true when they were added. */
+    pasteText: (text) => guarded(async () => {
+      endSession();
+      const result = await backend.uploadText(text, userId);
+      store.dispatch(actions.notesReset());
+      await loadDashboard();
+      notifier.success(`Found ${result.topics_found.length} topics in your pasted notes. Tap one to start.`);
+      onUploaded(result, 'your pasted notes');
+    }),
+
     /** Remove one notes document and the progress on its topics. */
     removeDocument: (documentId) => guarded(async () => {
       endSession();

@@ -212,6 +212,10 @@ kbd {
 .link-toggle { justify-self: start; padding-inline: var(--s-2); }
 .link-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); }
 .link-form .hint { grid-column: 1 / -1; }
+.paste-form { grid-template-columns: minmax(0, 1fr); }
+.paste-form textarea { min-height: 120px; resize: vertical; }
+.paste-form .btn { justify-self: start; }
+.after-upload .after-note { flex-basis: 100%; }
 
 /* ---------- flashcard review */
 .cards-review { margin-right: auto; }

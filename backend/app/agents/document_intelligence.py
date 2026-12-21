@@ -1,4 +1,6 @@
 """Document Intelligence agent: chunk uploaded text, extract topics, store everything."""
+from concurrent.futures import ThreadPoolExecutor
+
 from app import db
 from app.agents.logger import log_agent
 from app.ai import embeddings
@@ -14,9 +16,13 @@ MAX_TOPICS = 60   # a full syllabus (5 units of 8-12 topics) fits
 TOPIC_TEXT_CHARS = 60_000   # about 15k tokens: enough for a whole syllabus booklet in one call
 
 
-def _llm_topics(text: str):
+MAX_WINDOWS = 5   # a very long file: topics come from its first five 60k-character parts (everything is still searchable)
+WINDOW_WORKERS = 3
+
+
+def _llm_topics(text: str, limit: int = MAX_TOPICS):
     prompt = (
-        f'Return JSON {{"topics": ["Topic 1", "Topic 2"]}}: 1-{MAX_TOPICS} study topics (1-6 words each) covering the notes '
+        f'Return JSON {{"topics": ["Topic 1", "Topic 2"]}}: 1-{limit} study topics (1-6 words each) covering the notes '
         "below, in the order they appear. If the notes contain several subjects or courses, start each topic with a short "
         'subject name so topics are distinguishable (for example "DBMS: Normalization"). Skip administrative parts such as '
         "reference books, marks, credits or exam rules.\n"
@@ -28,7 +34,52 @@ def _llm_topics(text: str):
     names = [str(t).strip() for t in extract_list(data, "topics") if str(t).strip()]
     if not names:
         raise LLMError("Gemini returned no topics")
-    return list(dict.fromkeys(names))[:MAX_TOPICS]
+    return list(dict.fromkeys(names))[:limit]
+
+
+def _windows(text: str, pages):
+    """The file cut into parts of at most TOPIC_TEXT_CHARS, at page (or paragraph) ends: [(text, last page number or None)]."""
+    units = [(p.number, par) for p in pages for par in p.text.split("\n\n") if par.strip()] if pages else [(None, par) for par in text.split("\n\n") if par.strip()]
+    windows, buf, size, last = [], [], 0, None
+    for number, unit in units:
+        if buf and size + len(unit) > TOPIC_TEXT_CHARS:
+            windows.append(("\n\n".join(buf), last))
+            buf, size = [], 0
+        buf.append(unit)
+        size += len(unit) + 2
+        last = number
+    if buf:
+        windows.append(("\n\n".join(buf), last))
+    return windows or [(text, None)]
+
+
+def _topics_of_file(text: str, pages):
+    """Topic names from the whole file, a part at a time. Returns (names, notice or None)."""
+    windows = _windows(text, pages)
+    notice = None
+    if len(windows) > MAX_WINDOWS:
+        reached = windows[MAX_WINDOWS - 1][1]
+        notice = (f"This file is very long, so the topics come from its first {reached} pages. The rest is still searchable." if reached
+                  else "This file is very long, so the topics come from its first part. The rest is still searchable.")
+        windows = windows[:MAX_WINDOWS]
+    if len(windows) == 1:
+        return _llm_topics(windows[0][0]), notice
+    limit = max(10, MAX_TOPICS // len(windows))
+
+    def one(window):
+        try:
+            return _llm_topics(window[0], limit)
+        except LLMError as exc:
+            return exc
+    with ThreadPoolExecutor(WINDOW_WORKERS) as pool:
+        results = list(pool.map(one, windows))
+    good = [r for r in results if not isinstance(r, Exception)]
+    if not good:
+        raise results[0]
+    names = list(dict.fromkeys(name for part in good for name in part))[:MAX_TOPICS]
+    if len(good) < len(results):
+        notice = (notice + " " if notice else "") + "Part of this file could not be read for topics just now; add it again later to cover the rest."
+    return names, notice
 
 
 def _heading_topics(chunks):
@@ -107,23 +158,32 @@ def _embed(stored) -> int:
     return (len(stored) - len(missing)) + embeddings.embed_chunks(missing)
 
 
-def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = True, *, url: str | None = None, metadata_title: str | None = None):
-    """Chunk + topics + initial mastery rows. Returns {document_id, status, topics_found}."""
+def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = True, *, url: str | None = None, metadata_title: str | None = None,
+                    pages=None, notices=()):
+    """Chunk + topics + initial mastery rows. Returns {document_id, status, topics_found, notices}.
+
+    `pages` ([Page]) is the file read page by page: chunks then carry their page number. `notices` are things the student
+    should know about how the file was read (pictures Gemini read, parts that were skipped)."""
     db.ensure_user(user_id)
-    chunks = retrieval.chunk_text(text)
+    notices = list(notices)
+    chunks = retrieval.chunk_pages(pages) if pages else retrieval.chunk_text(text)
     if not chunks:
         raise BadRequestError("No readable text found in the document.")
 
     # Topics come from Gemini. use_llm=False is only for the seeded demo document, whose topics are
     # its own section titles (explicit seed data, not a fallback).
-    names = _llm_topics(text) if use_llm else _heading_topics(chunks)
+    if use_llm:
+        names, cut = _topics_of_file(text, pages)
+        notices += [cut] if cut else []
+    else:
+        names = _heading_topics(chunks)
     source = "gemini" if use_llm else "seed headings"
 
     if url:   # the same page imported twice is one source
         existing = db.one("SELECT id, file_name FROM documents WHERE user_id = ? AND source_url = ?", (user_id, titles.normalise_url(url)))
         if existing:
             kept = [{"id": t["id"], "topic_name": t["topic_name"]} for t in db.query("SELECT id, topic_name FROM topics WHERE document_id = ?", (existing["id"],))]
-            return {"document_id": existing["id"], "status": "already_added", "topics_found": kept}
+            return {"document_id": existing["id"], "status": "already_added", "topics_found": kept, "notices": []}
     weak_name = titles.is_weak(file_name) and not url
     title = titles.best_title(file_name, text, metadata_title, _model_title(text) if (use_llm and weak_name and not titles.heading_title(text)) else None, name_first=bool(url))
     doc_id = db.execute("INSERT INTO documents (user_id, file_name, source_kind, source_url) VALUES (?, ?, ?, ?)",
@@ -137,8 +197,8 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
     stored = []
     for c in chunks:
         chunk_id = db.execute(
-            "INSERT INTO chunks (document_id, topic_id, heading, text) VALUES (?, ?, ?, ?)",
-            (doc_id, _assign_topic(c, topics, weights), c["heading"], c["text"]),
+            "INSERT INTO chunks (document_id, topic_id, heading, text, page) VALUES (?, ?, ?, ?, ?)",
+            (doc_id, _assign_topic(c, topics, weights), c["heading"], c["text"], c.get("page")),
         )
         stored.append({"id": chunk_id, **c})
     # meaning search; 0 if Gemini embeddings failed (logged). use_llm=False is the demo: the same notes for every guest, so vectors are reused
@@ -150,4 +210,4 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
               "Stored chunks, topics and starting mastery (50)"
               + (f"; embedded {embedded} chunks for meaning search" if embedded else "; search by words only (embedding failed)"),
               0.9)
-    return {"document_id": doc_id, "status": "processed", "topics_found": topics}
+    return {"document_id": doc_id, "status": "processed", "topics_found": topics, "notices": notices}

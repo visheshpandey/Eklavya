@@ -216,9 +216,9 @@ async def search_notes(ctx: ToolContext, query: str = "", **_):
         return {"found": True, "only_listed": True,
                 "message": "The notes only list this topic (a syllabus). Teach it from standard college-level knowledge, and say once, "
                            "briefly, that the details are not in their notes.",
-                "results": [{"document": h["document"], "topic": h["topic"], "section": h["heading"], "text": h["text"]} for h in hits]}
+                "results": [{"document": h["document"], "topic": h["topic"], "section": h["heading"], "page": h.get("page"), "text": h["text"]} for h in hits]}
     return {"found": True, "results": [
-        {"document": h["document"], "topic": h["topic"], "section": h["heading"], "text": h["text"]} for h in hits]}
+        {"document": h["document"], "topic": h["topic"], "section": h["heading"], "page": h.get("page"), "text": h["text"]} for h in hits]}
 
 
 async def report_learner_state(ctx: ToolContext, topic: str = "", confusion=0.5, confidence=0.5,

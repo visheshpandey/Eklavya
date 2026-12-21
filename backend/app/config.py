@@ -112,7 +112,7 @@ class Settings:
             admin_key=_str("ADMIN_KEY"),
             cors_origins=_csv("CORS_ORIGINS", "*"),
             log_level=_str("LOG_LEVEL", "INFO").upper(),
-            max_upload_mb=_int("MAX_UPLOAD_MB", 10, minimum=1),
+            max_upload_mb=_int("MAX_UPLOAD_MB", 20, minimum=1),
             daily_voice_minutes=_int("DAILY_VOICE_MINUTES", 20, minimum=1),
             rate_limit_per_minute=_int("RATE_LIMIT_PER_MINUTE", 20),
             database_url=_str("DATABASE_URL"),

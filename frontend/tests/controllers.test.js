@@ -59,6 +59,23 @@ test('notes: upload reports how many topics were found', async () => {
   assert.match(store.getState().toasts[0].text, /Found 2 topics in bio\.pdf/);
 });
 
+test('notes: pasted text is uploaded as text and reports the topics found', async () => {
+  const pasted = [];
+  const { store, notes, calls } = setup({ backendOverrides: { uploadText: async (text) => { pasted.push(text); return { topics_found: [{}, {}, {}], notices: [] }; } } });
+  assert.equal(await notes.pasteText('Deadlock needs four conditions'), true);
+  assert.deepEqual(pasted, ['Deadlock needs four conditions']);
+  assert.deepEqual(calls, ['dashboard']);
+  assert.match(store.getState().toasts[0].text, /Found 3 topics in your pasted notes/);
+});
+
+test('notes: what the server says about how a file was read reaches the screen', async () => {
+  const heard = [];
+  const { store, notifier, fakeBackend } = setup({ backendOverrides: { uploadDocument: async () => ({ topics_found: [{ id: 1 }], notices: ['2 scanned pages were read from pictures.'] }) } });
+  const notes = createNotesController({ store, backend: fakeBackend, notifier, userId: 1, endSession() {}, onUploaded: (result, name) => heard.push([result.notices, name]) });
+  await notes.uploadFile({ name: 'scan.pdf' });
+  assert.deepEqual(heard, [[['2 scanned pages were read from pictures.'], 'scan.pdf']]);
+});
+
 test('notes: a backend failure becomes a banner, never an exception', async () => {
   const { store, notes } = setup({ backendOverrides: { seedDemo: async () => { throw new ApiError('Cannot reach the backend', { code: 'network' }); } } });
   assert.equal(await notes.loadDemo(), false);

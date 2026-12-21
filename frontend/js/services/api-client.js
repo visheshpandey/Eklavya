@@ -144,11 +144,18 @@ export const backend = {
   masteryHistory: (userId) => request(`/api/mastery-history?user_id=${userId}`),
   flashcards: (topicId, userId) => request(`/api/flashcards?user_id=${userId}${topicId ? `&topic_id=${topicId}` : ''}`),
   makeFlashcards: (topicId, userId) => request('/api/flashcards/generate', { method: 'POST', json: { user_id: userId, topic_id: topicId } }),
-  /** A PDF, a text file, or a photo of a page (the backend has Gemini read the photo). */
+  /** A PDF, PowerPoint, Word, Markdown or text file, or a photo of a page (the backend has Gemini read the photo). */
   uploadDocument: (file, userId) => {
     const form = new FormData();
     form.append('user_id', String(userId));
     form.append('file', file);
+    return request('/api/upload-document', { method: 'POST', form });
+  },
+  /** Notes the student pasted as text. */
+  uploadText: (text, userId) => {
+    const form = new FormData();
+    form.append('user_id', String(userId));
+    form.append('text', text);
     return request('/api/upload-document', { method: 'POST', form });
   },
 };

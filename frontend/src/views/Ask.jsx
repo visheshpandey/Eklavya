@@ -34,7 +34,7 @@ function Answer({ item, onFollow }) {
       {!isGeneral(item) && (item.sources ?? []).map((source, i) => (
         <div className="passage" key={i}>
           <Markdown as="p" className="md-passage" inline terms={item.terms} text={bestSentences(source.text, item.terms, 3)} />
-          <span className="mono">{`${source.document} · ${source.heading || source.topic}`}</span>
+          <span className="mono">{`${source.document} · ${source.heading || source.topic}${source.page ? ` · ${t('ask.page', { n: source.page })}` : ''}`}</span>
         </div>
       ))}
       <button className="linkbtn listen-btn" type="button" onClick={() => sound.speak(item.answer, language === 'hindi' ? 'hi-IN' : 'en-IN', { force: true })}><Icon name="speaker-high" size={16} />{t('ask.listen')}</button>

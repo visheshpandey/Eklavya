@@ -139,6 +139,35 @@ function LinkImport() {
   );
 }
 
+/** Notes pasted as text (a chat message, a copied web page): a box that opens on demand. */
+function PasteNotes() {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const box = useRef(null);
+  useEffect(() => { if (open) box.current?.focus(); }, [open]);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    const added = await notes.pasteText(text);
+    setBusy(false);
+    if (added) { setOpen(false); setText(''); }   // on failure the text stays so nothing typed is lost
+  };
+  return (
+    <div id="pasteNotes" className="link-import">
+      <button className="btn btn-quiet link-toggle" type="button" aria-expanded={open} aria-controls="paste-form" onClick={() => setOpen(!open)}><Icon name="notebook" size={18} />Paste text</button>
+      {open && (
+        <form id="paste-form" className="link-form paste-form" onSubmit={submit}>
+          <label className="visually-hidden" htmlFor="paste-text">Paste your notes</label>
+          <textarea ref={box} id="paste-text" className="field" rows={6} maxLength={400000} required placeholder="Paste your notes or a syllabus here" value={text} disabled={busy} onChange={(event) => setText(event.target.value)} />
+          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Reading…' : 'Add'}</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
 export default function Library() {
   const { t } = useT();
   const search = useSelector(selectLibrarySearch);
@@ -149,7 +178,7 @@ export default function Library() {
   const camera = useRef(null);
 
   useEffect(() => {
-    uploads.listener = (result, name) => setReady(result.topics_found?.[0] ? { topic: result.topics_found[0], name } : null);
+    uploads.listener = (result, name) => setReady(result.topics_found?.[0] ? { topic: result.topics_found[0], name, notices: result.notices ?? [] } : null);
     return () => { uploads.listener = null; };
   }, []);
 
@@ -186,15 +215,17 @@ export default function Library() {
         </div>
         <input ref={camera} id="fileCam" type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo of a page of your notes"
           onChange={(e) => { const [picked] = e.target.files; e.target.value = ''; if (picked) uploadAll([picked]); }} />
-        <input ref={file} id="file" type="file" accept=".pdf,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,image/*" multiple hidden aria-label="Choose PDFs, text files or photos of your notes"
+        <input ref={file} id="file" type="file" accept=".pdf,.pptx,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.heic,image/*" multiple hidden aria-label="Choose PDFs, PowerPoint or Word files, text files or photos of your notes"
           onChange={(e) => { const picked = [...e.target.files]; e.target.value = ''; if (picked.length) uploadAll(picked); }} />
       </div>
       <div id="afterUpload" className="after-upload" role="status" hidden={!ready}>
         {ready && <><span><b>{ready.topic.topic_name}</b><small>{` is ready from ${ready.name}`}</small></span>
-          <button className="btn btn-primary btn-sm" type="button" onClick={lesson}>Start a voice lesson ↗</button></>}
+          <button className="btn btn-primary btn-sm" type="button" onClick={lesson}>Start a voice lesson ↗</button>
+          {ready.notices.map((note) => <small key={note} className="after-note">{note}</small>)}</>}
       </div>
       <div className="notes-tools">
         <LinkImport />
+        <PasteNotes />
         <div className="search">
           <Icon name="magnifying-glass" size={18} />
           <label className="visually-hidden" htmlFor="librarySearch">{t('notes.search')}</label>

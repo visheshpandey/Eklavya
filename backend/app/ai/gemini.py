@@ -192,9 +192,11 @@ def read_image(data: bytes, mime_type: str) -> str:
     return _read([types.Part.from_bytes(data=data, mime_type=mime_type), IMAGE_PROMPT], "photo", PHOTO_BUSY_MESSAGE)
 
 
-def read_pdf(data: bytes) -> str:
-    """Text of a PDF that has no text layer (scanned pages): Gemini reads the page images."""
-    return _read([types.Part.from_bytes(data=data, mime_type="application/pdf"), PDF_PROMPT], "PDF", BUSY_MESSAGE)
+def read_pdf(data: bytes, pages: int = 1) -> str:
+    """Text of a PDF that has no text layer (scanned pages): Gemini reads the page images.
+    With `pages` above 1 each page's text follows a '### Page k' line, so it can be filed under its own page."""
+    prompt = PDF_PROMPT + (f" This PDF has {pages} pages: write a line '### Page k' before the text of page k (k = 1 to {pages}, in order)." if pages > 1 else "")
+    return _read([types.Part.from_bytes(data=data, mime_type="application/pdf"), prompt], "PDF", BUSY_MESSAGE)
 
 
 def read_video(url: str) -> str:

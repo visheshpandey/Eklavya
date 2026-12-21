@@ -129,6 +129,18 @@ def chunk_text(text: str):
     return chunks
 
 
+def chunk_pages(pages):
+    """Chunks of a file that has pages: [{heading, text, page}]. Each page is chunked on its own, so a chunk knows its page;
+    a page with no heading of its own continues the heading of the page before it (a unit that runs over several pages)."""
+    out, carried = [], ""
+    for page in pages:
+        for chunk in chunk_text(page.text):
+            out.append({**chunk, "heading": chunk["heading"] or carried, "page": page.number})
+        if out and out[-1]["heading"]:
+            carried = out[-1]["heading"]
+    return out
+
+
 def bm25_rank(query: str, docs, k1: float = 1.5, b: float = 0.75):
     """docs: list of strings. Returns a score per doc."""
     q_terms = tokenize(query)
