@@ -67,3 +67,69 @@ def build_plan(topics, today: date, exam_date: date, minutes_per_day: int = 30):
     return {"days_left": days_left, "unscheduled": unscheduled, "topics_total": len(topics), "topics_covered": len(topics) - len(left_out),
             "left_out": left_out,
             "days": [{"date": d.isoformat(), "items": sorted(load[d], key=lambda i: i["kind"] != "learn")} for d in dates]}
+
+
+def build_multi_plan(topics, today: date, minutes_per_day: int = 30, default_exam: date | None = None):
+    """A plan for several exams at once. ``topics``: [{topic_id, topic_name, mastery, exam_date (date or None), subject}].
+
+    A topic without its own date uses ``default_exam``; one with neither (or with a date that has passed) is not planned.
+    The exams share each day's minutes: the nearest exam is planned first, so it gets the best days, and the day before each
+    exam is a light revision of that subject. Returns the same shape as build_plan (``days_left`` and ``exam_date`` are for the
+    nearest exam), items carry ``subject``, and ``signature`` changes whenever the exam dates do.
+    Raises ValueError when no topic has an exam still ahead."""
+    groups = {}
+    for t in topics:
+        exam = t.get("exam_date") or default_exam
+        if exam is not None and (exam - today).days >= 1:
+            groups.setdefault(exam, []).append(t)
+    if not groups:
+        raise ValueError("Pick an exam date after today.")
+    exams = sorted(groups)
+    nearest = exams[0]
+    span = min(max((e - today).days for e in exams), MAX_DAYS)
+    dates = [today + timedelta(days=i) for i in range(span)]
+    load = {d: [] for d in dates}
+    used = {d: 0 for d in dates}
+    unscheduled = 0
+
+    def room(day, need):
+        return used[day] + need <= max(minutes_per_day, need)
+
+    def place(day, item):
+        load[day].append(item)
+        used[day] += item["minutes"]
+
+    def item(t, kind, mins):
+        return {"topic_id": t["topic_id"], "topic": t["topic_name"], "kind": kind, "minutes": mins, "subject": t.get("subject"),
+                "exam_date": t["exam_date"].isoformat() if t.get("exam_date") else None}
+
+    for exam in exams:
+        group = [{**t, "exam_date": exam} for t in groups[exam]]
+        last = min((exam - today).days, MAX_DAYS)               # study days before this exam
+        final_review = last >= 3
+        working = dates[: last - 1] if final_review else dates[:last]
+        for t in sorted(group, key=lambda t: t["mastery"]):
+            count = sessions_needed(t["mastery"])
+            for n in range(count):
+                target = min(len(working) - 1, round(n * len(working) / count))
+                order = list(range(target, len(working))) + list(range(0, target))
+                day = next((working[i] for i in order if room(working[i], SESSION_MINUTES)), None)
+                if day is None:
+                    unscheduled += 1
+                    continue
+                kind = "learn" if (n == 0 and t["mastery"] < 60) else "revise" if t["mastery"] >= TARGET_MASTERY else "test"
+                place(day, item(t, kind, SESSION_MINUTES))
+        if final_review:
+            eve = dates[last - 1]
+            for t in sorted(group, key=lambda t: t["mastery"])[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]:
+                if room(eve, FINAL_REVIEW_MINUTES):
+                    place(eve, item(t, "revise", FINAL_REVIEW_MINUTES))
+
+    planned = {i["topic_id"] for items in load.values() for i in items}
+    every = [t for g in groups.values() for t in g]
+    left_out = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"], "subject": t.get("subject")}
+                for t in sorted(every, key=lambda t: t["mastery"]) if t["topic_id"] not in planned]
+    return {"days_left": (nearest - today).days, "exam_date": nearest.isoformat(), "unscheduled": unscheduled,
+            "topics_total": len(every), "topics_covered": len(every) - len(left_out), "left_out": left_out,
+            "signature": ",".join(e.isoformat() for e in exams),
+            "days": [{"date": d.isoformat(), "items": sorted(load[d], key=lambda i: i["kind"] != "learn")} for d in dates]}

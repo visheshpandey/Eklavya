@@ -86,6 +86,36 @@ class FlashcardReviewRequest(BaseModel):
 
 class LinkRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
+    subject_id: int | None = None
+
+
+class SubjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    exam_date: str | None = Field(default=None, max_length=10)
+
+
+class SubjectChange(BaseModel):
+    name: str | None = Field(default=None, max_length=80)
+    exam_date: str | None = Field(default=None, max_length=10)   # "" clears the date
+    pattern: str | None = Field(default=None, max_length=200)
+
+
+class UnitName(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class TopicUnit(BaseModel):
+    unit_id: int | None = None
+
+
+class DocumentSubject(BaseModel):
+    subject_id: int
+
+
+class ProfileChange(BaseModel):
+    course: str = Field(default="", max_length=60)
+    semester: str = Field(default="", max_length=20)
+    minutes_per_day: int | None = Field(default=None, ge=15, le=240)
 
 
 class PushSubscription(BaseModel):

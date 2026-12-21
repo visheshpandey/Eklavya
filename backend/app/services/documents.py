@@ -1,6 +1,7 @@
 """Removing a notes document together with the progress that belongs to its topics."""
 from app import db
 from app.errors import NotFoundError
+from app.services import subjects
 
 # tables that hold per-student progress keyed by topic
 _PROGRESS_TABLES = ("quiz_attempts", "misconceptions", "study_missions", "learner_mastery", "learner_state", "mastery_events",
@@ -9,9 +10,15 @@ _PROGRESS_TABLES = ("quiz_attempts", "misconceptions", "study_missions", "learne
 
 def delete_document(user_id: int, document_id: int) -> None:
     """Delete the document, its chunks/topics/questions and the student's progress on those topics."""
-    if not db.one("SELECT id FROM documents WHERE id = ? AND user_id = ?", (document_id, user_id)):
+    doc = db.one("SELECT id, subject_id FROM documents WHERE id = ? AND user_id = ?", (document_id, user_id))
+    if not doc:
         raise NotFoundError("Unknown document")
     with db.get_conn() as conn:
+        # a topic that another file of the subject also has notes for stays: it moves to that file instead of going with this one
+        for row in conn.execute("SELECT id FROM topics WHERE document_id = ?", (document_id,)).fetchall():
+            other = conn.execute("SELECT document_id FROM chunks WHERE topic_id = ? AND document_id != ? LIMIT 1", (row["id"], document_id)).fetchone()
+            if other:
+                conn.execute("UPDATE topics SET document_id = ? WHERE id = ?", (other["document_id"], row["id"]))
         topic_ids = [row["id"] for row in conn.execute("SELECT id FROM topics WHERE document_id = ?", (document_id,))]
         if topic_ids:
             marks = ",".join("?" * len(topic_ids))
@@ -28,3 +35,4 @@ def delete_document(user_id: int, document_id: int) -> None:
         conn.execute("DELETE FROM topics WHERE document_id = ?", (document_id,))
         conn.execute("DELETE FROM group_documents WHERE document_id = ?", (document_id,))   # no longer shared
         conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+    subjects.forget_empty(doc["subject_id"])   # the last file of a subject takes the subject with it

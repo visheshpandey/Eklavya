@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS topics (
     id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER,
     topic_name TEXT, parent_topic_id INTEGER
 );
+CREATE TABLE IF NOT EXISTS subjects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT, exam_date TEXT, pattern TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS units (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER, position INTEGER DEFAULT 0, name TEXT
+);
 CREATE TABLE IF NOT EXISTS chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER, topic_id INTEGER,
     heading TEXT, text TEXT, page INTEGER
@@ -161,6 +168,10 @@ CREATE TABLE IF NOT EXISTS challenge_attempts (
 
 # Columns added after the first release: (table, column, type). init_db adds any that an older database lacks.
 MIGRATIONS = (
+    ("documents", "subject_id", "INTEGER"),           # the subject (a course) this file belongs to; files of one subject share one topic list
+    ("topics", "unit_id", "INTEGER"),                 # the unit of the subject this topic sits in (NULL = not in a unit)
+    ("users", "course", "TEXT"),                      # e.g. "B.Tech CSE"
+    ("users", "semester", "TEXT"),
     ("voice_sessions", "study_mode", "TEXT"),
     ("voice_sessions", "topic_id", "INTEGER"),
     ("users", "plan_snapshot", "TEXT"),               # the plan the planner agent last built (JSON), to see which days were missed

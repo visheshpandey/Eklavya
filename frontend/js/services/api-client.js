@@ -104,7 +104,16 @@ export const backend = {
   dueCards: () => request('/api/flashcards/due'),
   reviewCard: (cardId, knew, hard = false) => request(`/api/flashcards/${cardId}/review`, { method: 'POST', json: { knew, hard } }),
   resetDeck: () => request('/api/flashcards/reset', { method: 'POST' }),
-  importLink: (url) => request('/api/import-link', { method: 'POST', json: { url } }),
+  importLink: (url, subjectId) => request('/api/import-link', { method: 'POST', json: { url, ...(subjectId ? { subject_id: subjectId } : {}) } }),
+  subjects: () => request('/api/subjects'),
+  createSubject: (name, examDate) => request('/api/subjects', { method: 'POST', json: { name, exam_date: examDate || null } }),
+  changeSubject: (id, changes) => request(`/api/subjects/${id}`, { method: 'PATCH', json: changes }),
+  deleteSubject: (id) => request(`/api/subjects/${id}`, { method: 'DELETE' }),
+  addUnit: (subjectId, name) => request(`/api/subjects/${subjectId}/units`, { method: 'POST', json: { name } }),
+  deleteUnit: (unitId) => request(`/api/units/${unitId}`, { method: 'DELETE' }),
+  setTopicUnit: (topicId, unitId) => request(`/api/topics/${topicId}/unit`, { method: 'PUT', json: { unit_id: unitId } }),
+  moveDocument: (documentId, subjectId) => request(`/api/documents/${documentId}/subject`, { method: 'PUT', json: { subject_id: subjectId } }),
+  saveProfile: (course, semester) => request('/api/profile', { method: 'PUT', json: { course, semester } }),
   ask: (question, language) => request('/api/tutor/ask', { method: 'POST', json: { question, language } }),
   /** Test questions without the voice call: stored ones first, topped up by Gemini. Text mode uses these. */
   quizGenerate: (topicId, count) => request('/api/quiz/generate', { method: 'POST', json: { topic_id: topicId, count } }),
@@ -145,17 +154,19 @@ export const backend = {
   flashcards: (topicId, userId) => request(`/api/flashcards?user_id=${userId}${topicId ? `&topic_id=${topicId}` : ''}`),
   makeFlashcards: (topicId, userId) => request('/api/flashcards/generate', { method: 'POST', json: { user_id: userId, topic_id: topicId } }),
   /** A PDF, PowerPoint, Word, Markdown or text file, or a photo of a page (the backend has Gemini read the photo). */
-  uploadDocument: (file, userId) => {
+  uploadDocument: (file, userId, subjectId) => {
     const form = new FormData();
     form.append('user_id', String(userId));
     form.append('file', file);
+    if (subjectId) form.append('subject_id', String(subjectId));
     return request('/api/upload-document', { method: 'POST', form });
   },
   /** Notes the student pasted as text. */
-  uploadText: (text, userId) => {
+  uploadText: (text, userId, subjectId) => {
     const form = new FormData();
     form.append('user_id', String(userId));
     form.append('text', text);
+    if (subjectId) form.append('subject_id', String(subjectId));
     return request('/api/upload-document', { method: 'POST', form });
   },
 };

@@ -19,7 +19,7 @@ MAX_PASTE_CHARS = 400_000   # what a pasted box can hold: about a 150-page book
 
 
 @router.post("/api/upload-document")
-async def upload_document(file: UploadFile = File(None), text: str = Form(None), user_id: int = auth.CurrentUser):
+async def upload_document(file: UploadFile = File(None), text: str = Form(None), subject_id: int = Form(None), user_id: int = auth.CurrentUser):
     if file is not None:
         raw = await file.read()
         if len(raw) > settings.max_upload_mb * 1024 * 1024:
@@ -37,7 +37,7 @@ async def upload_document(file: UploadFile = File(None), text: str = Form(None),
         raise BadRequestError("Could not read enough text from this.")
     # ingest calls Gemini (blocking): keep it off the event loop that also serves the voice WebSocket
     extra = {"metadata_title": metadata_title} if metadata_title else {}
-    return await run_in_threadpool(lambda: ingest_document(user_id, name, content, pages=pages, notices=notices, **extra))
+    return await run_in_threadpool(lambda: ingest_document(user_id, name, content, pages=pages, notices=notices, subject_id=subject_id, **extra))
 
 
 @router.delete("/api/documents/{document_id}")
@@ -49,4 +49,4 @@ def remove_document(document_id: int, user_id: int = auth.CurrentUser):
 @router.post("/api/import-link")
 async def import_link(req: LinkRequest, user_id: int = auth.CurrentUser):
     name, content = await run_in_threadpool(notes_from_link, req.url)   # fetching and Gemini both block
-    return await run_in_threadpool(ingest_document, user_id, name, content, url=req.url)
+    return await run_in_threadpool(lambda: ingest_document(user_id, name, content, url=req.url, subject_id=req.subject_id))

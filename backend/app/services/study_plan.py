@@ -3,9 +3,9 @@ from datetime import date
 
 from app import db
 from app.domain.concept_map import build_links
-from app.domain.planner import build_plan
+from app.domain.planner import build_multi_plan, build_plan
 from app.errors import BadRequestError
-from app.services import plan_agent
+from app.services import plan_agent, subjects
 from app.services.progress_data import local_today
 
 
@@ -38,20 +38,39 @@ def _is_iso(text) -> bool:
         return False
 
 
+def exam_plan(user_id: int, topics, today: date, minutes: int, default_exam):
+    """The plan for every subject's own exam date (the date on the account is the fallback for topics whose subject has none).
+    Returns None when no subject has a date, so the single-date planner is used as before."""
+    info = subjects.exam_info(user_id)
+    dated = {tid: usable_exam(i["exam_date"], today) for tid, i in info.items()}
+    if not any(dated.values()):
+        return None
+    tagged = [{**t, "exam_date": dated.get(t["topic_id"]), "subject": (info.get(t["topic_id"]) or {}).get("subject")} for t in topics]
+    return build_multi_plan(tagged, today, minutes, default_exam)
+
+
 def get_plan(user_id: int):
+    subjects.ensure(user_id)
     user = db.one("SELECT target_exam_date, daily_study_minutes FROM users WHERE id = ?", (user_id,))
     if user:
         user = dict(user)
         _forget_unusable(user_id, user)
-    if not user or not user["target_exam_date"]:
-        return {"exam_date": None, "minutes_per_day": (user or {}).get("daily_study_minutes") or 30, "plan": None}
-    exam = date.fromisoformat(user["target_exam_date"])
-    minutes = user["daily_study_minutes"] or 30
+    minutes = (user or {}).get("daily_study_minutes") or 30
+    default = date.fromisoformat(user["target_exam_date"]) if user and _is_iso(user["target_exam_date"]) else None
     topics = plan_agent.planning_topics(user_id)   # mastery after forgetting: stale topics are planned as the weak ones they have become
+    plan = None
     try:
-        plan = build_plan(topics, local_today(), exam, minutes) if topics else None
+        plan = exam_plan(user_id, topics, local_today(), minutes, default) if topics else None
     except ValueError:
-        plan = None   # the saved exam date has passed
+        pass
+    if plan is None and default and topics:
+        try:
+            plan = build_plan(topics, local_today(), default, minutes)
+        except ValueError:
+            plan = None   # the saved exam date has passed
+    if plan is None and not default:
+        return {"exam_date": None, "minutes_per_day": minutes, "plan": None}
+    exam = date.fromisoformat(plan["exam_date"]) if plan and plan.get("exam_date") else default
     replan = plan_agent.review(user_id, exam, minutes, local_today(), plan) if plan else None   # the agent: checks yesterday's plan, re-plans, says what changed
     return {"exam_date": exam.isoformat(), "minutes_per_day": minutes, "plan": plan, "replan": replan}
 

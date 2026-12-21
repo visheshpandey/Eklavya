@@ -8,6 +8,7 @@ from app.ai.gemini import extract_list, llm_json
 from app.config import settings
 from app.domain import retrieval, titles
 from app.errors import BadRequestError, LLMError
+from app.services import subjects
 
 SYSTEM = "You extract the topic structure of study notes. Respond with valid JSON only."
 
@@ -25,7 +26,15 @@ SLIDES_NOTE = ("\nThese notes are slides: each starts with a line like '--- Slid
                "bullets of a slide belong to that slide's topic. This overrides the rule about keeping every short item.\n")
 
 
-def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False):
+def _known_note(known) -> str:
+    """The subject already has these topics (from its other files): the new file joins them instead of making a second list."""
+    if not known:
+        return ""
+    return ("\nThis subject already has these topics from other files: " + "; ".join(known[:80]) + ". When the notes below cover one of them, use "
+            "that exact name. Add a new topic only for an idea none of them covers.\n")
+
+
+def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False, known=()):
     prompt = (
         f'Return JSON {{"topics": ["Topic 1", "Topic 2"]}}: 1-{limit} study topics (1-6 words each) covering the notes '
         "below, in the order they appear. If the notes contain several subjects or courses, start each topic with a short "
@@ -33,7 +42,7 @@ def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False):
         "reference books, marks, credits or exam rules.\n"
         "If the text is a syllabus or a list of topics (short items, few full sentences), keep EVERY listed topic as its own "
         "topic, even a single word such as \"Paging\" or \"Deadlock\": do not merge items, drop them or summarise them into "
-        "broader groups. Keep the student's own wording.\n" + (SLIDES_NOTE if slides else "") + "\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
+        "broader groups. Keep the student's own wording.\n" + (SLIDES_NOTE if slides else "") + _known_note(known) + "\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
     )
     data = llm_json(SYSTEM, prompt, temperature=0.2, timeout_ms=settings.gemini_long_timeout_ms)
     names = [str(t).strip() for t in extract_list(data, "topics") if str(t).strip()]
@@ -63,7 +72,7 @@ def _windows(text: str, pages, slides: bool = False):
     return windows or [(text, None)]
 
 
-def _topics_of_file(text: str, pages, slides: bool = False):
+def _topics_of_file(text: str, pages, slides: bool = False, known=()):
     """Topic names from the whole file, a part at a time. Returns (names, notice or None)."""
     windows = _windows(text, pages, slides)
     notice = None
@@ -73,12 +82,12 @@ def _topics_of_file(text: str, pages, slides: bool = False):
                   else "This file is very long, so the topics come from its first part. The rest is still searchable.")
         windows = windows[:MAX_WINDOWS]
     if len(windows) == 1:
-        return _llm_topics(windows[0][0], slides=slides), notice
+        return _llm_topics(windows[0][0], slides=slides, known=known), notice
     limit = max(10, MAX_TOPICS // len(windows))
 
     def one(window):
         try:
-            return _llm_topics(window[0], limit, slides)
+            return _llm_topics(window[0], limit, slides, known)
         except LLMError as exc:
             return exc
     with ThreadPoolExecutor(WINDOW_WORKERS) as pool:
@@ -169,13 +178,16 @@ def _embed(stored) -> int:
 
 
 def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = True, *, url: str | None = None, metadata_title: str | None = None,
-                    pages=None, notices=()):
+                    pages=None, notices=(), subject_id: int | None = None):
     """Chunk + topics + initial mastery rows. Returns {document_id, status, topics_found, notices}.
 
     `pages` ([Page]) is the file read page by page: chunks then carry their page number. `notices` are things the student
     should know about how the file was read (pictures Gemini read, parts that were skipped)."""
     db.ensure_user(user_id)
     notices = list(notices)
+    if subject_id is not None:
+        subjects.own(user_id, subject_id)   # only into the student's own subject
+    shared = [dict(t) for t in db.query("SELECT t.id, t.topic_name FROM topics t JOIN documents d ON d.id = t.document_id WHERE d.subject_id = ? ORDER BY t.id", (subject_id,))] if subject_id else []
     chunks = retrieval.chunk_pages(pages) if pages else retrieval.chunk_text(text)
     if not chunks:
         raise BadRequestError("No readable text found in the document.")
@@ -183,7 +195,7 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
     # Topics come from Gemini. use_llm=False is only for the seeded demo document, whose topics are
     # its own section titles (explicit seed data, not a fallback).
     if use_llm:
-        names, cut = _topics_of_file(text, pages, slides=file_name.lower().endswith(".pptx"))
+        names, cut = _topics_of_file(text, pages, slides=file_name.lower().endswith(".pptx"), known=[t["topic_name"] for t in shared])
         notices += [cut] if cut else []
     else:
         names = _heading_topics(chunks)
@@ -196,11 +208,17 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
             return {"document_id": existing["id"], "status": "already_added", "topics_found": kept, "notices": []}
     weak_name = titles.is_weak(file_name) and not url
     title = titles.best_title(file_name, text, metadata_title, _model_title(text) if (use_llm and weak_name and not titles.heading_title(text)) else None, name_first=bool(url))
-    doc_id = db.execute("INSERT INTO documents (user_id, file_name, source_kind, source_url) VALUES (?, ?, ?, ?)",
-                        (user_id, title, titles.kind_for(file_name, url), titles.normalise_url(url) if url else None))
+    if subject_id is None:
+        subject_id = subjects.new_subject(user_id, title)   # a file with no subject named gets one of its own
+    doc_id = db.execute("INSERT INTO documents (user_id, file_name, source_kind, source_url, subject_id) VALUES (?, ?, ?, ?, ?)",
+                        (user_id, title, titles.kind_for(file_name, url), titles.normalise_url(url) if url else None, subject_id))
+    by_name = {t["topic_name"].strip().lower(): t["id"] for t in shared}
     topics = []
     for n in names:
-        tid = db.execute("INSERT INTO topics (document_id, topic_name) VALUES (?, ?)", (doc_id, n))
+        tid = by_name.get(n.strip().lower())   # the subject already has this topic: this file adds notes to it
+        if tid is None:
+            tid = db.execute("INSERT INTO topics (document_id, topic_name) VALUES (?, ?)", (doc_id, n))
+            by_name[n.strip().lower()] = tid
         topics.append({"id": tid, "topic_name": n})
         db.execute("INSERT OR IGNORE INTO learner_mastery (user_id, topic_id) VALUES (?, ?)", (user_id, tid))
     weights = _topic_tokens(topics)
@@ -211,6 +229,7 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
             (doc_id, _assign_topic(c, topics, weights), c["heading"], c["text"], c.get("page")),
         )
         stored.append({"id": chunk_id, **c})
+    subjects.units_from_headings(subject_id, doc_id)   # "Unit-II ..." headings become the subject's units
     # meaning search; 0 if Gemini embeddings failed (logged). use_llm=False is the demo: the same notes for every guest, so vectors are reused
     embedded = embeddings.embed_chunks(stored) if use_llm else _embed(stored)
 
@@ -220,4 +239,4 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
               "Stored chunks, topics and starting mastery (50)"
               + (f"; embedded {embedded} chunks for meaning search" if embedded else "; search by words only (embedding failed)"),
               0.9)
-    return {"document_id": doc_id, "status": "processed", "topics_found": topics, "notices": notices}
+    return {"document_id": doc_id, "subject_id": subject_id, "status": "processed", "topics_found": topics, "notices": notices}

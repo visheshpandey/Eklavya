@@ -5,9 +5,9 @@ from app import db
 from app.domain.planner import build_plan
 from app.domain.revision import due_topics, interval_days
 from app.domain.streak import study_streak
-from app.services import goal
+from app.services import goal, subjects
 from app.services.progress_data import active_days, local_date, local_today, topics_with_progress
-from app.services.study_plan import usable_exam
+from app.services.study_plan import exam_plan, usable_exam
 
 REVISE_MINUTES = 5
 LEARN_MINUTES = 10
@@ -36,21 +36,27 @@ def today(user_id: int):
     mission = db.one("SELECT topic_id, mission_title FROM study_missions WHERE user_id = ? AND status = 'active' "
                      "ORDER BY id DESC LIMIT 1", (user_id,))
 
-    plan = _exam_plan_today(user, topics, day)
+    subjects.ensure(user_id)
+    plan = _exam_plan_today(user_id, user, topics, day)
     if plan is None:
         plan = _default_plan(due, new, mission, topics)
     return _payload(user_id, user, day, topics, due, plan)
 
 
-def _exam_plan_today(user: dict, topics, day):
-    """With an exam date, Today shows exactly what the exam planner scheduled for today (one plan, one source)."""
-    exam = usable_exam(user.get("target_exam_date"), day)
-    if not exam or not topics:
+def _exam_plan_today(user_id: int, user: dict, topics, day):
+    """With an exam date (the account's or a subject's), Today shows exactly what the exam planner scheduled for today (one plan, one source)."""
+    if not topics:
         return None
+    minutes = user.get("daily_study_minutes") or 30
+    exam = usable_exam(user.get("target_exam_date"), day)
     try:
-        plan = build_plan(topics, day, exam, user.get("daily_study_minutes") or 30)
+        plan = exam_plan(user_id, topics, day, minutes, exam)
+        if plan is None:
+            if not exam:
+                return None
+            plan = build_plan(topics, day, exam, minutes)
     except ValueError:
-        return None   # the exam date has passed
+        return None   # every exam date has passed
     items = plan["days"][0]["items"] if plan["days"] and plan["days"][0]["date"] == day.isoformat() else []
     return [{**item, "reason": "From your exam plan."} for item in items]
 
@@ -78,7 +84,9 @@ def _default_plan(due, new, mission, topics):
 
 
 def _payload(user_id, user, day, topics, due, plan):
-    exam_day = usable_exam(user.get("target_exam_date"), day)   # None for no date or one that cannot be right: the screen then shows no countdown
+    dates = [usable_exam(user.get("target_exam_date"), day)] + [usable_exam(d, day) for d in subjects.subject_exam_dates(user_id)]
+    dates = [d for d in dates if d and d >= day]
+    exam_day = min(dates) if dates else None   # the nearest exam; None for no date or one that cannot be right: the screen then shows no countdown
     exam = exam_day.isoformat() if exam_day else None
     active = active_days(user_id)
     return {

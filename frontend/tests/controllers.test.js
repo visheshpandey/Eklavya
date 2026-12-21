@@ -68,6 +68,19 @@ test('notes: pasted text is uploaded as text and reports the topics found', asyn
   assert.match(store.getState().toasts[0].text, /Found 3 topics in your pasted notes/);
 });
 
+test('notes: the chosen subject goes along with a file, pasted text and a link', async () => {
+  const seen = [];
+  const found = { topics_found: [{}], notices: [] };
+  const { notes } = setup({ backendOverrides: {
+    uploadDocument: async (file, user, subject) => { seen.push(['file', subject]); return found; },
+    uploadText: async (text, user, subject) => { seen.push(['text', subject]); return found; },
+    importLink: async (url, subject) => { seen.push(['link', subject]); return found; } } });
+  await notes.uploadFile({ name: 'a.pdf' }, 7);
+  await notes.pasteText('x', 7);
+  await notes.importLink('https://example.com', 7);
+  assert.deepEqual(seen, [['file', 7], ['text', 7], ['link', 7]]);
+});
+
 test('notes: what the server says about how a file was read reaches the screen', async () => {
   const heard = [];
   const { store, notifier, fakeBackend } = setup({ backendOverrides: { uploadDocument: async () => ({ topics_found: [{ id: 1 }], notices: ['2 scanned pages were read from pictures.'] }) } });

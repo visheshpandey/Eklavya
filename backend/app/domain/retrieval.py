@@ -209,8 +209,13 @@ def rank(rows, query: str, k: int, query_vector=None, vectors=None):
     ]
 
 
+# a file's notes include the notes of every file in its subject: one subject, one body of knowledge
+_SUBJECT_DOCS = ("c.document_id IN (SELECT d2.id FROM documents d2 WHERE d2.id = ? OR (d2.subject_id IS NOT NULL AND "
+                 "d2.subject_id = (SELECT subject_id FROM documents WHERE id = ?)))")
+
+
 def chunks_of_document(document_id: int):
-    return db.query(_CHUNKS_SQL + "WHERE c.document_id = ?", (document_id,))
+    return db.query(_CHUNKS_SQL + "WHERE " + _SUBJECT_DOCS, (document_id, document_id))
 
 
 def chunks_of_user(user_id: int):
@@ -291,7 +296,7 @@ def coverage(question: str, chunks) -> float:
 def count_chunks(user_id: int, document_id: int = None) -> int:
     """How many passages the student's notes (or one document) are made of."""
     if document_id:
-        return db.one("SELECT COUNT(*) AS n FROM chunks WHERE document_id = ?", (document_id,))["n"]
+        return db.one("SELECT COUNT(*) AS n FROM chunks c WHERE " + _SUBJECT_DOCS, (document_id, document_id))["n"]
     return db.one("SELECT COUNT(*) AS n FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.user_id = ?", (user_id,))["n"]
 
 

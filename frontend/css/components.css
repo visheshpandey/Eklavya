@@ -489,3 +489,25 @@
 .opt.is-wrong::after { content: " \2717"; color: var(--bad-text); font-weight: 700; }
 .debate .notes-body { max-height: none; overflow: visible; max-width: none; }   /* the debate form shows in full, not in a scroll box */
 .pack-resolved { color: #444; }
+
+/* Subjects: a card per subject with its exam date, ready estimate, units and files */
+.subject-pick { display: grid; gap: var(--s-1); max-width: 28rem; font-size: var(--text-sm); }
+.subjects { display: grid; gap: var(--s-4); margin-top: var(--s-5); }
+.subject-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-3, 12px); padding: var(--s-4); display: grid; gap: var(--s-2); }
+.subject-head { display: flex; gap: var(--s-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.subject-name { flex: 1 1 12rem; font-weight: 600; }
+.subject-ready { display: grid; text-align: right; max-width: 16rem; }
+.subject-ready strong { font-size: 1.5rem; }
+.subject-ready small, .subject-topic small { font-size: var(--text-sm); color: var(--ink-3); }
+.subject-exam { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-size: var(--text-sm); }
+.subject-days { color: var(--ink-3); }
+.subject-sub { font-size: var(--text-sm); margin: var(--s-2) 0 0; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.subject-unit { display: grid; gap: var(--s-1); }
+.subject-topics { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.subject-topic { min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); font-size: var(--text-sm); cursor: pointer; }
+.subject-add { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.subject-add .field { flex: 1 1 12rem; }
+.subject-file { display: flex; gap: var(--s-2); align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: var(--text-sm); }
+.subject-file .field { max-width: 14rem; }
+.onb-about { display: grid; gap: var(--s-2); }
+.onb-subject { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }

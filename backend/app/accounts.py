@@ -100,7 +100,7 @@ def change_password(user_id: int, current: str, new: str) -> dict:
 
 # rows that belong to the user directly; documents (with their topics, notes and questions) are removed first
 _USER_TABLES = ("learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "agent_logs", "learner_state",
-                "boards", "flashcards", "password_resets", "push_subscriptions", "doubts", "feedback", "ask_timings")
+                "boards", "flashcards", "password_resets", "push_subscriptions", "doubts", "feedback", "ask_timings", "subjects")
 
 
 def delete_account(user_id: int, password: str, confirm: str) -> dict:
@@ -127,6 +127,7 @@ def erase_user(user_id: int) -> None:
         conn.execute("DELETE FROM transcripts WHERE session_id IN (SELECT id FROM voice_sessions WHERE user_id = ?)", (user_id,))
         conn.execute("DELETE FROM viva_answers WHERE viva_id IN (SELECT id FROM vivas WHERE user_id = ?)", (user_id,))
         conn.execute("DELETE FROM debate_rounds WHERE debate_id IN (SELECT id FROM debates WHERE user_id = ?)", (user_id,))
+        conn.execute("DELETE FROM units WHERE subject_id IN (SELECT id FROM subjects WHERE user_id = ?)", (user_id,))
         for table in (*_USER_TABLES, "voice_sessions", "vivas", "debates"):
             conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
@@ -136,7 +137,7 @@ def erase_user(user_id: int) -> None:
 # Tables whose rows move from the guest to the account. Every table with a user_id column is listed here or in NOT_ADOPTED
 # (tests/test_adopt_guest.py checks it), so adding a table forces a decision instead of silently losing a student's data.
 ADOPTED_TABLES = ("documents", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "learner_state", "mastery_events",
-                  "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings")
+                  "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings", "subjects")
 NOT_ADOPTED = ("agent_logs", "password_resets", "push_subscriptions", "group_members", "challenges", "challenge_attempts")
 
 

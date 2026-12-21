@@ -45,7 +45,7 @@ const EN = {
   'planner.rest': 'Free day',
   'planner.leftOut': '{covered} of {total} topics fit in this plan. Add minutes a day or move the exam date. Not planned yet:', 'planner.more': 'and {n} more',
 
-  'onb.title': 'Welcome to Eklavya', 'onb.step': 'Step {n} of 3',
+  'onb.title': 'Welcome to Eklavya', 'onb.step': 'Step {n} of 4',
   'onb.langTitle': 'Which language should Eklavya speak?', 'onb.langBody': 'You can change this any time in the top bar.',
   'onb.notesTitle': 'Add what you are studying', 'onb.notesBody': 'Upload a PDF, a text file or a photo of your notes. Or try the demo notes about machine learning.',
   'onb.micTitle': 'Eklavya listens and talks', 'onb.micBody': 'Your browser will ask to use the microphone. Speak normally; you can interrupt Eklavya any time. Headphones help.',
@@ -126,7 +126,7 @@ const HI = {
   'planner.rest': 'खाली दिन',
   'planner.leftOut': 'इस योजना में {total} में से {covered} टॉपिक आते हैं। रोज़ के मिनट बढ़ाएँ या परीक्षा की तारीख आगे करें। अभी योजना में नहीं:', 'planner.more': 'और {n}',
 
-  'onb.title': 'एकलव्य में आपका स्वागत है', 'onb.step': 'चरण {n} / 3',
+  'onb.title': 'एकलव्य में आपका स्वागत है', 'onb.step': 'चरण {n} / 4',
   'onb.langTitle': 'एकलव्य किस भाषा में बोले?', 'onb.langBody': 'इसे ऊपर कभी भी बदल सकते हैं।',
   'onb.notesTitle': 'जो पढ़ रहे हैं, वह जोड़ें', 'onb.notesBody': 'PDF, टेक्स्ट फ़ाइल या नोट्स की फ़ोटो अपलोड करें। या मशीन लर्निंग के डेमो नोट्स आज़माएँ।',
   'onb.micTitle': 'एकलव्य सुनता और बोलता है', 'onb.micBody': 'ब्राउज़र माइक्रोफ़ोन की अनुमति माँगेगा। आराम से बोलिए; आप एकलव्य को कभी भी बीच में रोक सकते हैं। हेडफ़ोन मदद करते हैं।',

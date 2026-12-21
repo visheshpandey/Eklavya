@@ -66,9 +66,10 @@ def review(user_id: int, exam: date, minutes: int, today: date, plan: dict):
     """
     snapshot = _load(user_id)
     days = plan["days"]
-    fresh = {"built_on": today.isoformat(), "exam_date": exam.isoformat(), "minutes": minutes, "days": days, "note": None}
+    sign = plan.get("signature", exam.isoformat())   # the exam dates the plan was built for
+    fresh = {"built_on": today.isoformat(), "exam_date": exam.isoformat(), "signature": sign, "minutes": minutes, "days": days, "note": None}
 
-    if snapshot is None or snapshot.get("exam_date") != exam.isoformat() or snapshot.get("minutes") != minutes:
+    if snapshot is None or snapshot.get("signature", snapshot.get("exam_date")) != sign or snapshot.get("minutes") != minutes:
         _save(user_id, fresh)
         topics = len({i["topic_id"] for d in days for i in d["items"]})
         log_agent(user_id, AGENT, f"Exam on {exam.isoformat()}, {plan['days_left']} days left, {minutes} min a day",

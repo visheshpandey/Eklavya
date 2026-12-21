@@ -1,9 +1,10 @@
 // Notes: add notes (upload, photo, link, sample syllabus, demo), search, and your topics grouped by the notes they came from.
 import { useEffect, useRef, useState } from 'react';
-import { actions, notes, session, showView, store, uploads } from '../core.js';
+import { actions, backend, notes, session, showView, store, uploads } from '../core.js';
 import { useSelector, useT } from '../hooks.js';
 import { selectCollapsedDocs, selectDashboard, selectLibrarySearch, selectSelectedTopicId } from '../../js/state/selectors.js';
 import { Icon } from '../ui/Icon.jsx';
+import { SubjectCards, SubjectPicker } from '../ui/SubjectCards.jsx';
 
 const CONFIRM_TIMEOUT_MS = 8000;
 const KIND_ICON = { pdf: 'file-pdf', text: 'file-text', photo: 'image', link: 'globe', youtube: 'youtube-logo' };
@@ -109,7 +110,7 @@ function LibraryList() {
 }
 
 /** "Add from a link": notes from a YouTube video or a web article. */
-function LinkImport() {
+function LinkImport({ subjectId }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState('');
@@ -120,7 +121,7 @@ function LinkImport() {
     const value = url.trim();
     if (!value) return;
     setBusy(true);
-    const added = await notes.importLink(value);
+    const added = await notes.importLink(value, subjectId);
     setBusy(false);
     if (added) { setOpen(false); setUrl(''); }   // on failure the link stays so a typo can be fixed
   };
@@ -140,7 +141,7 @@ function LinkImport() {
 }
 
 /** Notes pasted as text (a chat message, a copied web page): a box that opens on demand. */
-function PasteNotes() {
+function PasteNotes({ subjectId }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -150,7 +151,7 @@ function PasteNotes() {
     event.preventDefault();
     if (!text.trim()) return;
     setBusy(true);
-    const added = await notes.pasteText(text);
+    const added = await notes.pasteText(text, subjectId);
     setBusy(false);
     if (added) { setOpen(false); setText(''); }   // on failure the text stays so nothing typed is lost
   };
@@ -176,6 +177,11 @@ export default function Library() {
   const [ready, setReady] = useState(null);   // {topic, name}: the first topic found in the last upload
   const file = useRef(null);
   const camera = useRef(null);
+  const dashboard = useSelector(selectDashboard);
+  const [overview, setOverview] = useState(null);   // the subjects, their units and exam dates
+  const [subjectId, setSubjectId] = useState(null);   // the subject the next upload joins (none: a new one)
+  useEffect(() => { backend.subjects().then(setOverview).catch(() => {}); }, [dashboard]);   // a new or removed file changes the subjects
+  useEffect(() => { if (subjectId && !overview?.subjects.some((s) => s.id === subjectId)) setSubjectId(null); }, [overview, subjectId]);
 
   useEffect(() => {
     uploads.listener = (result, name) => setReady(result.topics_found?.[0] ? { topic: result.topics_found[0], name, notices: result.notices ?? [] } : null);
@@ -183,7 +189,7 @@ export default function Library() {
   }, []);
 
   const uploadAll = (files) => run(files.length > 1 ? `Reading ${files.length} files…` : files[0]?.type.startsWith('image/') ? 'Reading the photo…' : 'Reading notes…', async () => {
-    for (const f of files) await notes.uploadFile(f);   // one after the other: one failing must not stop the rest
+    for (const f of files) await notes.uploadFile(f, subjectId);   // one after the other: one failing must not stop the rest
   });
   const lesson = () => { const { topic } = ready; setReady(null); showView('study'); notes.openTopic(topic.id); session.start('learn', topic.id); };
   const lock = busy !== null;
@@ -195,6 +201,7 @@ export default function Library() {
         <h1 className="page-title"><span>{t('pg.libraryTitle')}</span><em>{t('punct.stop')}</em></h1>
         <p className="lead">{t('notes.lead')}</p>
       </div>
+      <SubjectPicker overview={overview} value={subjectId} onChange={setSubjectId} />
       <div className={`drop${dragging ? ' dragging' : ''}`} id="drop"
         onDragEnter={(e) => { e.preventDefault(); setDragging(true); }} onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={(e) => { e.preventDefault(); setDragging(false); }}
@@ -206,7 +213,7 @@ export default function Library() {
           </button>
           <button id="btnSnap" className="btn btn-secondary" type="button" disabled={lock} onClick={() => camera.current.click()}>Snap a page of notes</button>
           <button id="btnSample" className="btn btn-secondary" type="button" disabled={lock}
-            onClick={() => run('sample', () => notes.uploadFile(new File([SAMPLE_SYLLABUS], 'Sample OS syllabus.txt', { type: 'text/plain' })))}>
+            onClick={() => run('sample', () => notes.uploadFile(new File([SAMPLE_SYLLABUS], 'Sample OS syllabus.txt', { type: 'text/plain' }), subjectId))}>
             {busy === 'sample' ? 'Reading the syllabus…' : 'Try a sample syllabus'}
           </button>
           <button id="btnDemo" className="btn btn-secondary" type="button" disabled={lock} onClick={() => run('Loading…', () => notes.loadDemo())}>
@@ -224,8 +231,8 @@ export default function Library() {
           {ready.notices.map((note) => <small key={note} className="after-note">{note}</small>)}</>}
       </div>
       <div className="notes-tools">
-        <LinkImport />
-        <PasteNotes />
+        <LinkImport subjectId={subjectId} />
+        <PasteNotes subjectId={subjectId} />
         <div className="search">
           <Icon name="magnifying-glass" size={18} />
           <label className="visually-hidden" htmlFor="librarySearch">{t('notes.search')}</label>
@@ -233,6 +240,8 @@ export default function Library() {
             onChange={(event) => store.dispatch(actions.librarySearched(event.target.value))} />
         </div>
       </div>
+      <SubjectCards overview={overview} setOverview={setOverview} />
+      <h2 className="section-title">{t('subj.lib')}</h2>
       <div className="docs-wrap"><LibraryList /></div>
     </section>
   );

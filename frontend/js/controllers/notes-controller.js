@@ -55,17 +55,17 @@ export function createNotesController({ store, backend, notifier, userId, endSes
     }).finally(() => { demoLoad = null; })),
 
     /** Notes from a YouTube video or a web article. Resolves true when the notes were added. */
-    importLink: (url) => guarded(async () => {
+    importLink: (url, subjectId) => guarded(async () => {
       endSession();
-      const result = await backend.importLink(url);
+      const result = await backend.importLink(url, subjectId);
       store.dispatch(actions.notesReset());
       await loadDashboard();
       notifier.success(`Found ${result.topics_found.length} topics in that link. Tap one to start.`);
     }),
 
-    uploadFile: (file) => guarded(async () => {
+    uploadFile: (file, subjectId) => guarded(async () => {
       endSession();
-      const result = await backend.uploadDocument(file, userId);
+      const result = await backend.uploadDocument(file, userId, subjectId);
       store.dispatch(actions.notesReset());
       await loadDashboard();
       notifier.success(`Found ${result.topics_found.length} topics in ${file.name}. Tap one to start.`);
@@ -73,9 +73,9 @@ export function createNotesController({ store, backend, notifier, userId, endSes
     }),
 
     /** Notes the student pasted. Resolves true when they were added. */
-    pasteText: (text) => guarded(async () => {
+    pasteText: (text, subjectId) => guarded(async () => {
       endSession();
-      const result = await backend.uploadText(text, userId);
+      const result = await backend.uploadText(text, userId, subjectId);
       store.dispatch(actions.notesReset());
       await loadDashboard();
       notifier.success(`Found ${result.topics_found.length} topics in your pasted notes. Tap one to start.`);
