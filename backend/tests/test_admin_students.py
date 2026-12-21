@@ -43,36 +43,36 @@ def test_guessing_the_key_is_limited(monkeypatch):
 
 
 def test_export_needs_the_key_and_leaves_out_secrets(monkeypatch):
-    db.execute("INSERT INTO users (name, email, password_hash, google_sub) VALUES (?, ?, ?, ?)", ("Mira", "mira@example.com", "HASH-VALUE", "SUB-VALUE"))
+    db.execute("INSERT INTO users (name, email, password_hash, google_sub) VALUES (?, ?, ?, ?)", ("Mira", "adm-mira@example.test", "HASH-VALUE", "SUB-VALUE"))
     db.execute("INSERT INTO password_resets (user_id, token_hash) VALUES (1, 'RESET-TOKEN')")
     client = _client(monkeypatch)
     assert client.get("/api/admin/export").status_code == 401
     res = client.get("/api/admin/export", headers={"X-Admin-Key": KEY})
     assert res.status_code == 200 and "attachment" in res.headers["content-disposition"] and res.headers["cache-control"] == "no-store"
     body = res.json()
-    assert any(u["email"] == "mira@example.com" for u in body["tables"]["users"]) and body["counts"]["users"] == len(body["tables"]["users"])
+    assert any(u["email"] == "adm-mira@example.test" for u in body["tables"]["users"]) and body["counts"]["users"] == len(body["tables"]["users"])
     assert "doubts" in body["tables"] and "chunk_embeddings" not in body["tables"] and "password_resets" not in body["tables"]
     assert "HASH-VALUE" not in res.text and "SUB-VALUE" not in res.text and "RESET-TOKEN" not in res.text
     assert _client(monkeypatch, key="").get("/api/admin/export", headers={"X-Admin-Key": KEY}).status_code == 404   # switched off without a key
 
 
 def test_lists_real_accounts_only_and_never_secrets(monkeypatch):
-    db.execute("INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)", ("Asha Rao", "asha@example.com", "SECRET-HASH", "2026-11-20 08:00:00"))
-    google = db.execute("INSERT INTO users (name, email, google_sub) VALUES (?, ?, ?)", ("Dev Mehta", "dev@example.com", "SECRET-SUB"))
+    db.execute("INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)", ("Asha Rao", "adm-asha@example.test", "SECRET-HASH", "2026-11-20 08:00:00"))
+    google = db.execute("INSERT INTO users (name, email, google_sub) VALUES (?, ?, ?)", ("Dev Mehta", "adm-dev@example.test", "SECRET-SUB"))
     db.execute("INSERT INTO users (name, guest_since) VALUES ('Guest', '2026-11-20T00:00:00')")
     db.execute("INSERT INTO doubts (user_id, question, answer, topic, grounded, created_at) VALUES (?, ?, ?, ?, ?, ?)", (google, "q", "a", "Joins", 1, "2026-11-22 10:00:00"))
     res = _client(monkeypatch).get("/api/admin/students", headers={"X-Admin-Key": KEY})
     assert res.status_code == 200 and res.headers["cache-control"] == "no-store"
     people = {p["email"]: p for p in res.json()["students"]}
-    assert {"asha@example.com", "dev@example.com"} <= set(people) and all(p["email"] for p in people.values())
-    assert people["asha@example.com"]["sign_in"] == ["Password"] and people["asha@example.com"]["joined"] == "2026-11-20 08:00:00"
-    assert people["dev@example.com"]["sign_in"] == ["Google"] and people["dev@example.com"]["activity"]["questions"] == 1
-    assert people["dev@example.com"]["last_active"] == "2026-11-22 10:00:00"
+    assert {"adm-asha@example.test", "adm-dev@example.test"} <= set(people) and all(p["email"] for p in people.values())
+    assert people["adm-asha@example.test"]["sign_in"] == ["Password"] and people["adm-asha@example.test"]["joined"] == "2026-11-20 08:00:00"
+    assert people["adm-dev@example.test"]["sign_in"] == ["Google"] and people["adm-dev@example.test"]["activity"]["questions"] == 1
+    assert people["adm-dev@example.test"]["last_active"] == "2026-11-22 10:00:00"
     assert "SECRET" not in res.text and "password_hash" not in res.text and "google_sub" not in res.text
 
 
 def test_one_student_in_detail_without_what_they_typed(monkeypatch):
-    uid = db.execute("INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)", ("Kavya", "kavya@example.com", "H", "2026-11-01 08:00:00"))
+    uid = db.execute("INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)", ("Kavya", "adm-kavya@example.test", "H", "2026-11-01 08:00:00"))
     doc = db.execute("INSERT INTO documents (user_id, file_name, uploaded_at) VALUES (?, ?, ?)", (uid, "dbms-unit1.pdf", "2026-11-02 09:00:00"))
     topic = db.execute("INSERT INTO topics (document_id, topic_name) VALUES (?, ?)", (doc, "Normalization"))
     db.execute("INSERT INTO learner_mastery (user_id, topic_id, mastery_score) VALUES (?, ?, ?)", (uid, topic, 72.4))
@@ -85,7 +85,7 @@ def test_one_student_in_detail_without_what_they_typed(monkeypatch):
     client = _client(monkeypatch)
     assert client.get(f"/api/admin/students/{uid}").status_code == 401
     body = client.get(f"/api/admin/students/{uid}", headers={"X-Admin-Key": KEY}).json()
-    assert body["email"] == "kavya@example.com" and body["quiz"] == {"answered": 3, "correct": 2, "accuracy": 67}
+    assert body["email"] == "adm-kavya@example.test" and body["quiz"] == {"answered": 3, "correct": 2, "accuracy": 67}
     assert body["voice"][0]["minutes"] == 12 and body["notes"][0]["file"] == "dbms-unit1.pdf" and body["mastery"] == [{"topic": "Normalization", "score": 72}]
     assert body["timeline"][0]["what"] == "asked a question about Normalization" and any("dbms-unit1.pdf" in e["what"] for e in body["timeline"])
     assert "private question text" not in str(body) and "private answer text" not in str(body) and "password_hash" not in str(body) and "google_sub" not in str(body)

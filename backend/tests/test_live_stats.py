@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from app import db, main as app_main
 from app.services import live_stats
 
-NOW = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+# A moment far in the future: rows that other tests leave in the shared test database carry the real clock, so they are older than
+# this "day" and can never push this test's own rows out of the 14-line feed (a fixed date in the past stops working once the real date passes it).
+NOW = datetime(2099, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def _at(minutes_ago: float) -> str:
@@ -26,7 +28,7 @@ def test_a_question_shows_its_topic_never_its_words():
 
 
 def test_snapshot_counts_activity_and_hides_personal_text():
-    user = db.execute("INSERT INTO users (name, email) VALUES (?, ?)", ("Priya Sharma", "priya@example.com"))
+    user = db.execute("INSERT INTO users (name, email) VALUES (?, ?)", ("Priya Sharma", "adm-priya@example.test"))
     db.execute("INSERT INTO doubts (user_id, question, answer, topic, grounded, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                (user, "my secret question about my marks", "an answer", "Joins", 1, _at(1)))
     db.execute("INSERT INTO voice_sessions (user_id, started_at, ended_at, mode) VALUES (?, ?, ?, ?)", (user, _at(30), _at(20), "tutor"))
@@ -35,7 +37,7 @@ def test_snapshot_counts_activity_and_hides_personal_text():
     assert snap["active_now"] >= 1 and snap["voice_minutes"] >= 10 and sum(snap["activity"]) >= 1
     feed = " ".join(f"{event['who']} {event['what']}" for event in snap["feed"])
     assert "Joins" in feed and f"Student #{user}" in feed
-    assert "Priya" not in str(snap) and "secret question" not in str(snap) and "example.com" not in str(snap)
+    assert "Priya" not in str(snap) and "secret question" not in str(snap) and "example.test" not in str(snap)
 
 
 def test_endpoint_is_public_and_returns_the_snapshot():
