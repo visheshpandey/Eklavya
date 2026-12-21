@@ -91,7 +91,7 @@ export const backend = {
   login: (body) => request('/api/auth/login', { method: 'POST', json: body }),
   me: () => request('/api/auth/me'),
   authConfig: () => request('/api/auth/config'),
-  google: (credential) => request('/api/auth/google', { method: 'POST', json: { credential } }),
+  google: (credential, bringGuest = false) => request('/api/auth/google', { method: 'POST', json: { credential, bring_guest: bringGuest } }),
   forgotPassword: (email) => request('/api/auth/forgot', { method: 'POST', json: { email } }),
   resetPassword: (token, password) => request('/api/auth/reset', { method: 'POST', json: { token, password } }),
   changePassword: (currentPassword, newPassword) => request('/api/auth/password', { method: 'POST', json: { current_password: currentPassword, new_password: newPassword } }),

@@ -3,7 +3,7 @@
 // Google and the reset email only appear when the server has them set up.
 import { useEffect, useRef, useState } from 'react';
 import { backend } from '../core.js';
-import { chooseGuest, needsLogin, saveLogin } from '../../js/lib/session.js';
+import { chooseGuest, needsLogin, saveGuestToken, saveLogin } from '../../js/lib/session.js';
 
 const GOOGLE_SCRIPT = 'https://accounts.google.com/gsi/client';
 let googleScript = null;
@@ -26,7 +26,12 @@ const cleanAddress = () => {
   url.hash = '';
   return url.href;
 };
-const finishLogin = (result) => { saveLogin(result); location.replace(cleanAddress()); };
+const finishLogin = (result) => {
+  if (result.adopted) saveGuestToken(null);   // the guest was moved into the account and removed: its token no longer works
+  saveLogin(result);
+  location.replace(cleanAddress());
+};
+const notes = (count) => `${count} ${count === 1 ? 'note' : 'notes'}`;
 
 function Field({ id, label, ...props }) {
   return <label className="auth-field" htmlFor={id}><span>{label}</span><input id={id} className="field" required {...props} /></label>;
@@ -44,6 +49,9 @@ export function AuthDialog({ request, onClose, guest }) {
   const [message, setMessage] = useState('');
   const [info, setInfo] = useState('');
   const [features, setFeatures] = useState(null);
+  const [ownNotes, setOwnNotes] = useState(0);   // files this guest added themselves (not the sample notes): they can come along
+  const [bring, setBring] = useState(true);
+  const bringRef = useRef(false);
   const mustChoose = needsLogin();
   const firstChoice = mustChoose && mode === 'login';   // a first-time visitor: the demo comes first, signing in is still right there
   const google = useRef(null);
@@ -52,7 +60,8 @@ export function AuthDialog({ request, onClose, guest }) {
   useEffect(() => {
     const node = dialog.current;
     if (request) {
-      setMode(request.mode ?? 'login'); setToken(request.token ?? null); setBusy(false); setMessage(''); setInfo('');
+      setMode(request.mode ?? 'login'); setToken(request.token ?? null); setBusy(false); setMessage(''); setInfo(''); setBring(true);
+      backend.me().then((me) => setOwnNotes(me.guest ? me.own_notes ?? 0 : 0)).catch(() => setOwnNotes(0));
       if (!node.open) node.showModal();
     } else if (node.open) node.close();
   }, [request]);
@@ -71,7 +80,8 @@ export function AuthDialog({ request, onClose, guest }) {
     const password = String(data.get('password') ?? '');
     if (mode === 'login' || mode === 'signup') {
       if (!email || !password) { setMessage('Enter your email and password.'); return; }
-      submit(async () => finishLogin(mode === 'signup' ? await backend.signup({ name: String(data.get('name') ?? '').trim(), email, password }) : await backend.login({ email, password })));
+      submit(async () => finishLogin(mode === 'signup' ? await backend.signup({ name: String(data.get('name') ?? '').trim(), email, password })
+        : await backend.login({ email, password, bring_guest: ownNotes > 0 && bring })));
     } else if (mode === 'forgot') {
       if (!email) { setMessage('Enter your email.'); return; }
       submit(async () => (await backend.forgotPassword(email)).message);
@@ -81,12 +91,13 @@ export function AuthDialog({ request, onClose, guest }) {
   };
 
   const showGoogle = Boolean(features?.google_client_id) && (mode === 'login' || mode === 'signup');
+  bringRef.current = ownNotes > 0 && (mode === 'signup' || bring);   // read when Google answers, long after this render
   useEffect(() => {
     if (!showGoogle || !google.current) return;
     const slot = google.current;
     loadGoogle().then((g) => {
       if (!slot.isConnected) return;
-      g.accounts.id.initialize({ client_id: features.google_client_id, callback: ({ credential }) => submit(async () => finishLogin(await backend.google(credential))) });
+      g.accounts.id.initialize({ client_id: features.google_client_id, callback: ({ credential }) => submit(async () => finishLogin(await backend.google(credential, bringRef.current))) });
       g.accounts.id.renderButton(slot, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320 });
     }).catch(() => { slot.textContent = 'Google sign-in could not load. Use your email instead.'; });
   }, [showGoogle, features]);
@@ -118,9 +129,11 @@ export function AuthDialog({ request, onClose, guest }) {
           {showGoogle && <div className="google-slot" ref={google} />}
           {showGoogle && <div className="auth-or" aria-hidden="true"><span>or with email</span></div>}
           <form className="auth-form" noValidate onSubmit={onSubmit} key={mode}>
-            {mode === 'login' && <><Field id="auth-email" label="Email" {...emailProps} autoFocus={!firstChoice} /><Field id="auth-password" label="Password" type="password" autoComplete="current-password" name="password" /></>}
+            {mode === 'login' && <><Field id="auth-email" label="Email" {...emailProps} autoFocus={!firstChoice} /><Field id="auth-password" label="Password" type="password" autoComplete="current-password" name="password" />
+              {ownNotes > 0 && <label className="auth-check"><input type="checkbox" checked={bring} onChange={(event) => setBring(event.target.checked)} /><span>Bring the {notes(ownNotes)} I added as a guest into this account</span></label>}</>}
             {mode === 'signup' && <><Field id="auth-name" label="Your name" type="text" autoComplete="name" maxLength="80" name="name" autoFocus /><Field id="auth-email" label="Email" {...emailProps} />
-              <Field id="auth-password" label="Password" type="password" autoComplete="new-password" minLength="8" name="password" /><p className="hint">At least 8 characters.</p></>}
+              <Field id="auth-password" label="Password" type="password" autoComplete="new-password" minLength="8" name="password" /><p className="hint">At least 8 characters.</p>
+              {ownNotes > 0 && <p className="hint">Your {notes(ownNotes)} and your progress come with you.</p>}</>}
             {mode === 'forgot' && <><p className="hint">Enter your account email. We send a link that lets you choose a new password.</p><Field id="auth-email" label="Email" {...emailProps} autoFocus /></>}
             {mode === 'reset' && <><Field id="auth-password" label="New password" type="password" autoComplete="new-password" minLength="8" name="password" autoFocus /><p className="hint">At least 8 characters.</p></>}
             <p className="auth-error" role="alert" hidden={!message}>{message}</p>

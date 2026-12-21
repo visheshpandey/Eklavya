@@ -204,6 +204,8 @@ kbd {
 .auth-error { padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: var(--bad-soft); color: var(--bad-text); font-size: var(--text-sm); }
 .auth-or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-3); color: var(--ink-3); font-size: var(--text-xs); }
 .auth-or::before, .auth-or::after { content: ""; height: 1px; background: var(--line); }
+.auth-check { display: flex; align-items: flex-start; gap: var(--s-2); font-size: var(--text-sm); color: var(--ink-2); }
+.auth-check input { flex: none; inline-size: 18px; block-size: 18px; margin-top: 2px; accent-color: var(--accent-fill); }
 
 /* ---------- notes from a link */
 .link-import { display: grid; gap: var(--s-2); }

@@ -146,8 +146,18 @@ def _seed_history(user_id: int, plans: dict, asked: dict, now: datetime | None =
 
 
 def _wipe(user_id: int):
-    """Remove the previous demo documents (and the progress on their topics); the student's own uploads stay."""
-    for doc in db.query("SELECT id FROM documents WHERE user_id = ? AND (source_url LIKE 'demo:%' OR file_name = ?)", (user_id, NOTES_FILE)):
+    """Remove the previous demo documents (and the progress on their topics); the student's own uploads stay.
+    Only the shared demo student also loses a file called ml_notes.txt (its sample notes from before the "demo:" markers existed):
+    a private guest's own file may well have that name, and trying the demo must never delete it."""
+    legacy_name = NOTES_FILE if user_id == settings.demo_user_id else None
+    for doc in db.query("SELECT id FROM documents WHERE user_id = ? AND (source_url LIKE 'demo:%' OR file_name = ?)", (user_id, legacy_name)):
+        delete_document(user_id, doc["id"])
+
+
+def remove_demo_notes(user_id: int) -> None:
+    """The sample notes and the progress made on them: dropped when a guest signs up, so a real account never holds them.
+    Only the "demo:" marker counts here (not the file name that _wipe also matches): a student's own file may be called ml_notes.txt."""
+    for doc in db.query("SELECT id FROM documents WHERE user_id = ? AND source_url LIKE 'demo:%'", (user_id,)):
         delete_document(user_id, doc["id"])
 
 

@@ -28,24 +28,27 @@ def new_guest(request: Request):
 
 
 @router.post("/api/auth/signup")
-async def signup(req: SignupRequest, request: Request):
-    return await run_in_threadpool(accounts.signup, req.name, req.email, req.password, client_ip(request))   # scrypt: off the event loop
+async def signup(req: SignupRequest, request: Request, guest_id: int | None = auth.OptionalGuest):
+    # scrypt: off the event loop. A guest who signs up brings their notes and progress along.
+    return await run_in_threadpool(accounts.signup, req.name, req.email, req.password, client_ip(request), guest_id)
 
 
 @router.post("/api/auth/login")
-async def login(req: LoginRequest, request: Request):
-    return await run_in_threadpool(accounts.login, req.email, req.password, client_ip(request))
+async def login(req: LoginRequest, request: Request, guest_id: int | None = auth.OptionalGuest):
+    return await run_in_threadpool(accounts.login, req.email, req.password, client_ip(request), guest_id, req.bring_guest)
 
 
 @router.post("/api/auth/google")
-async def google(req: GoogleRequest, request: Request):
-    return await run_in_threadpool(accounts.google_sign_in, req.credential, client_ip(request))
+async def google(req: GoogleRequest, request: Request, guest_id: int | None = auth.OptionalGuest):
+    return await run_in_threadpool(accounts.google_sign_in, req.credential, client_ip(request), guest_id, req.bring_guest)
 
 
 @router.get("/api/auth/me")
 def me(user_id: int = auth.CurrentUser):
     if db.is_guest(user_id):
-        return {"id": user_id, "name": "Demo student", "email": None, "guest": True}
+        # own_notes: the files this guest added themselves (not the sample notes), so the sign-in form can offer to bring them along
+        own = db.one("SELECT COUNT(*) AS n FROM documents WHERE user_id = ? AND (source_url IS NULL OR source_url NOT LIKE 'demo:%')", (user_id,))["n"]
+        return {"id": user_id, "name": "Demo student", "email": None, "guest": True, "own_notes": own}
     row = db.one("SELECT * FROM users WHERE id = ?", (user_id,))
     return {**auth.public_user(row), "has_password": bool(row.get("password_hash")), "google": bool(row.get("google_sub"))}
 

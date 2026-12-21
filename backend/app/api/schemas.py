@@ -52,10 +52,12 @@ class SignupRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
+    bring_guest: bool = False   # signing in to an existing account: also bring the notes this browser's guest made
 
 
 class GoogleRequest(BaseModel):
     credential: str = Field(min_length=10, max_length=5000)   # the ID token from Google's sign-in button
+    bring_guest: bool = False   # an existing Google account: bring the guest's notes too (a new account always gets them)
 
 
 class ChangePasswordRequest(BaseModel):

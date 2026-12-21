@@ -98,6 +98,23 @@ def current_user_id(conn: HTTPConnection) -> int:
 CurrentUser = Depends(current_user_id)
 
 
+def guest_id_from(conn: HTTPConnection) -> int | None:
+    """The private guest this request comes from, when it carries a valid guest token; None for anyone else (no token, a bad or
+    expired token, a real account, or the shared demo student). Used when a guest signs up, so their notes can come along."""
+    token = _token_from(conn)
+    if not token:
+        return None
+    try:
+        user_id = read_token(token)
+    except UnauthorizedError:
+        return None
+    row = db.one("SELECT guest_since FROM users WHERE id = ?", (user_id,))
+    return user_id if row and row["guest_since"] and user_id != settings.demo_user_id else None
+
+
+OptionalGuest = Depends(guest_id_from)
+
+
 def public_user(row: dict) -> dict:
     return {"id": row["id"], "name": row["name"], "email": row["email"], "guest": False}
 

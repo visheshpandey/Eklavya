@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import threading
 import time
@@ -14,6 +15,8 @@ from app.config import settings
 from app.errors import BadRequestError, NotFoundError, TooManyRequestsError, UnauthorizedError
 from app.services import challenges, groups, mailer
 from app.services.documents import delete_document
+
+log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------- rate limits (one server process, so memory is enough)
 WINDOW_SECONDS = 15 * 60
@@ -46,17 +49,33 @@ def reset_limits() -> None:   # tests
         _hits.clear()
 
 
-def login(email: str, password: str, ip: str) -> dict:
+def login(email: str, password: str, ip: str, guest_id: int | None = None, bring_guest: bool = False) -> dict:
     check_limit("login-ip", ip)
     check_limit("login-email", email.strip())
     result = auth.sign_in(email, password)
     clear_limit("login-email", email.strip())      # a correct password resets the count for that email
+    if guest_id and bring_guest:   # asked for on the sign-in form: the notes this browser's guest made come along
+        _bring(result, guest_id, result["user"]["id"], copy_settings=False)
     return result
 
 
-def signup(name: str, email: str, password: str, ip: str) -> dict:
+def signup(name: str, email: str, password: str, ip: str, guest_id: int | None = None) -> dict:
     check_limit("signup-ip", ip)
-    return auth.sign_up(name, email, password)
+    result = auth.sign_up(name, email, password)
+    if guest_id:   # a guest who makes an account keeps their notes and progress
+        _bring(result, guest_id, result["user"]["id"], copy_settings=True)
+    return result
+
+
+def _bring(result: dict, guest_id: int, user_id: int, copy_settings: bool) -> None:
+    """Move the guest's data into the account and say so in the sign-in answer ("adopted": {"notes": n}).
+
+    The account already exists at this point, so a failed move must not turn a good sign-up into an error: it is logged, and the
+    guest is left exactly as it was (the move is one transaction), so nothing is lost."""
+    try:
+        result["adopted"] = adopt_guest(guest_id, user_id, copy_settings)
+    except Exception:   # noqa: BLE001  (any database error: see above)
+        log.exception("Could not move guest %s into account %s", guest_id, user_id)
 
 
 # ---------------------------------------------------------------- password change, account deletion
@@ -111,6 +130,37 @@ def erase_user(user_id: int) -> None:
         for table in (*_USER_TABLES, "voice_sessions", "vivas", "debates"):
             conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+
+# ---------------------------------------------------------------- a guest becomes a student with an account
+# Tables whose rows move from the guest to the account. Every table with a user_id column is listed here or in NOT_ADOPTED
+# (tests/test_adopt_guest.py checks it), so adding a table forces a decision instead of silently losing a student's data.
+ADOPTED_TABLES = ("documents", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "learner_state", "mastery_events",
+                  "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings")
+NOT_ADOPTED = ("agent_logs", "password_resets", "push_subscriptions", "group_members", "challenges", "challenge_attempts")
+
+
+def adopt_guest(guest_id: int, user_id: int, copy_settings: bool = True) -> dict:
+    """Move a private guest's own notes and progress to the account that guest just signed up (or signed in) to, then remove the guest.
+
+    The sample notes, and the progress made on them, are dropped instead: they are for trying the app, never part of a real account.
+    Rows move in one transaction, so a failure leaves everything with the guest. Topics, chunks and questions follow their document
+    (their ids do not change). Returns {"notes": how many files came along}."""
+    guest = db.one("SELECT preferred_language, daily_study_minutes, target_exam_date, guest_since FROM users WHERE id = ?", (guest_id,))
+    if not guest or not guest["guest_since"] or guest_id in (user_id, settings.demo_user_id):
+        return {"notes": 0}   # only a private guest is ever moved: never a real account, never the shared demo student
+    from app.services import demo_seed   # imported here: the demo seed pulls in the agents
+    demo_seed.remove_demo_notes(guest_id)
+    notes = db.one("SELECT COUNT(*) AS n FROM documents WHERE user_id = ?", (guest_id,))["n"]
+    with db.get_conn() as conn:
+        for table in ADOPTED_TABLES:
+            conn.execute(f"UPDATE {table} SET user_id = ? WHERE user_id = ?", (user_id, guest_id))
+        if copy_settings:   # the choices the guest made (language, daily minutes, exam date) become the account's
+            conn.execute("UPDATE users SET preferred_language = COALESCE(?, preferred_language), daily_study_minutes = COALESCE(?, daily_study_minutes), "
+                         "target_exam_date = COALESCE(?, target_exam_date) WHERE id = ?",
+                         (guest["preferred_language"], guest["daily_study_minutes"], guest["target_exam_date"], user_id))
+    erase_user(guest_id)   # whatever is left (logs and the like) and the guest's own row
+    return {"notes": notes}
 
 
 # ---------------------------------------------------------------- forgotten password
@@ -185,13 +235,14 @@ def _verify_google(credential: str) -> dict:
     return claims
 
 
-def google_sign_in(credential: str, ip: str) -> dict:
+def google_sign_in(credential: str, ip: str, guest_id: int | None = None, bring_guest: bool = False) -> dict:
     if not settings.google_client_id:
         raise BadRequestError("Google sign-in is not set up on this server yet.")
     check_limit("google-ip", ip)
     claims = _verify_google(credential)
     email = claims["email"].strip().lower()
     row = db.one("SELECT * FROM users WHERE google_sub = ?", (claims["sub"],)) or db.one("SELECT * FROM users WHERE email = ?", (email,))
+    created = row is None
     if row:   # Google confirmed the email, so an existing email account is linked to this Google account
         if not row.get("google_sub"):
             db.execute("UPDATE users SET google_sub = ? WHERE id = ?", (claims["sub"], row["id"]))
@@ -199,7 +250,10 @@ def google_sign_in(credential: str, ip: str) -> dict:
         user_id = db.execute("INSERT INTO users (name, email, google_sub, created_at) VALUES (?, ?, ?, ?)",
                              ((claims.get("name") or email.split("@")[0])[:80], email, claims["sub"], time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())))
         row = db.one("SELECT * FROM users WHERE id = ?", (user_id,))
-    return {"token": auth.make_token(row["id"]), "user": auth.public_user(row)}
+    result = {"token": auth.make_token(row["id"]), "user": auth.public_user(row)}
+    if guest_id and (created or bring_guest):   # a brand-new Google account always gets the guest's notes; an old one only when asked
+        _bring(result, guest_id, row["id"], copy_settings=created)
+    return result
 
 
 def server_features() -> dict:
