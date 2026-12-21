@@ -373,3 +373,9 @@ html.in-call { overflow: hidden; }
 .reconnect { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-3); padding: var(--s-3) var(--s-4);
   background: var(--bad-soft); color: var(--bad-text); border-radius: var(--r-control); font-weight: 600; }
 .reconnect[hidden] { display: none; }
+
+/* Talk / Type: two big choices, always in view at the top of the Study room */
+.input-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-3); }
+.input-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--paper-hi); color: var(--ink); font: 600 15px var(--font); cursor: pointer; }
+.input-opt.is-on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.input-opt:focus-visible { outline: 2px solid var(--accent-fill); outline-offset: 2px; }

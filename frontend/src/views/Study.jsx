@@ -1,7 +1,7 @@
 // The Study room: tips, the way in (topics and modes), the topic header, then the call stage with its cards beside the conversation.
 import { useEffect, useRef, useState } from 'react';
 import { session, store, voice, voiceHooks } from '../core.js';
-import { useSelector } from '../hooks.js';
+import { useSelector, useT } from '../hooks.js';
 import { selectSessionActive, selectSessionMission, selectVoiceStatus } from '../../js/state/selectors.js';
 import { focusTargetFor, isWorking } from '../../js/lib/study-focus.js';
 import { VOICE_WAIT_MS } from '../../js/lib/voice-wait.js';
@@ -10,20 +10,39 @@ import { Stage } from './study/Stage.jsx';
 import { DebateScore, QuizCard, SummaryCard, TopicHeader, VivaCard, Whiteboard } from './study/Cards.jsx';
 import { Convo } from './study/Convo.jsx';
 import { MissionCard } from './progress/lists.jsx';
+import { Icon } from '../ui/Icon.jsx';
 
 const HEADPHONES = 'eklavya.headphones';
+const INPUT = 'eklavya.input';   // 'talk' | 'type': how this student likes to study
 
-function Tips() {
+/** Talk or Type, always visible: studying without a microphone (a hostel, a library, a bad connection) is a normal way to study. */
+function InputSwitch({ input, onChange }) {
+  const { t } = useT();
+  const active = useSelector(selectSessionActive);
+  const text = useSelector((s) => s.session.live.text);
+  return (
+    <div className="input-switch" role="group" aria-label={t('study.input')}>
+      {['talk', 'type'].map((kind) => (
+        <button key={kind} className={`input-opt${input === kind ? ' is-on' : ''}`} type="button" aria-pressed={input === kind} onClick={() => onChange(kind)}>
+          <Icon name={kind === 'talk' ? 'microphone' : 'chats-circle'} size={18} />{t(`study.${kind}`)}
+        </button>
+      ))}
+      {input === 'talk' && active && text && <span className="hint">{t('study.talkNext')}</span>}
+    </div>
+  );
+}
+
+function Tips({ typing }) {
   const active = useSelector(selectSessionActive);
   const [headphones, setHeadphones] = useState(() => localStorage.getItem(HEADPHONES) !== '1');
   const [note, setNote] = useState(null);   // null | 'waiting' | 'text'
   useEffect(() => {
-    if (voice.standbyReady) return undefined;
+    if (voice.standbyReady || typing) return undefined;
     const timer = setTimeout(() => { if (!voice.standbyReady && !selectSessionActive(store.getState())) setNote('waiting'); }, VOICE_WAIT_MS);
     voiceHooks.onStandby = (ready) => { if (ready) setNote((n) => (n === 'text' ? n : null)); };
     return () => { clearTimeout(timer); voiceHooks.onStandby = () => {}; };
-  }, []);
-  useEffect(() => { if (active) setNote(null); }, [active]);
+  }, [typing]);
+  useEffect(() => { if (active || typing) setNote(null); }, [active, typing]);
   return (
     <>
       <div id="headphoneTip" className="headphone-tip" role="note" hidden={!headphones}>
@@ -41,6 +60,9 @@ function Tips() {
 export default function Study() {
   const panel = useRef(null);
   const grid = useRef(null);
+  const [input, setInput] = useState(() => (localStorage.getItem(INPUT) === 'type' ? 'type' : 'talk'));
+  useEffect(() => { session.setInput(input); }, [input]);
+  const choose = (kind) => { localStorage.setItem(INPUT, kind); setInput(kind); };
   const status = useSelector(selectVoiceStatus);
   const sessionState = useSelector((s) => s.session);
   const previous = useRef({ question: null, result: null, summary: null, boardIndex: -1, viva: null, verdict: null, debateScore: null });
@@ -71,7 +93,8 @@ export default function Study() {
 
   return (
     <section ref={panel} id="panel-study" className={`panel${working ? ' is-working' : ''}`} role="tabpanel" aria-labelledby="tab-study">
-      <Tips />
+      <Tips typing={input === 'type'} />
+      <InputSwitch input={input} onChange={choose} />
       <Launch />
       <TopicHeader />
       <div className="study-grid" ref={grid}>

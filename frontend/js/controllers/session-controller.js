@@ -53,6 +53,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
   let switching = false;    // the call is being swapped for text mode: its ending is not the end of the session
   let connectTimer = null;
   let preferText = false;   // the student chose "Continue with text" while the voice was still connecting
+  let typeOnly = false;     // the Talk / Type switch is on Type: every session starts as text, until it is switched back
   let answerTimer = null;
   let progress = { asked: [], results: [] };   // what this call has already asked and graded, handed to text mode if it has to take over
   const language = () => store.getState().ui.language;
@@ -235,7 +236,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
     lastStart = { mode, topicId, debate };
     unconfirmed = queued = null;
     progress = { asked: [], results: [] };
-    if (preferText && typed && await fallbackToText('chosen')) return;   // text only, on request: the voice is not started
+    if ((preferText || typeOnly) && typed && await fallbackToText('chosen')) return;   // text only, on request: the voice is not started
     try {
       await voice.start({ userId, lang: getLanguage(), mode, topicId, side: debate.side, motion: debate.motion, style: debate.style, tutor: getTutor() });
     } catch (err) {
@@ -274,9 +275,15 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
     /** The Retry button on a failed reply: ask the same thing again. */
     retryReply() { if (lastAsked) { if (textMode() && typed) typed.chat(lastAsked); else controller.sendText(lastAsked); } },
     /** The Study room opened: connect the voice in the background (no microphone yet), so it is ready when a mode is picked. */
-    preconnect() { preferText = false; if (!active()) voice?.prewarm?.({ lang: getLanguage() }); },
+    preconnect() { preferText = false; if (!active() && !typeOnly) voice?.prewarm?.({ lang: getLanguage() }); },
     /** "Continue with text": the next session runs without the voice. */
     useText() { preferText = true; },
+    /** The Talk / Type switch (kind: 'talk' | 'type'). Typing takes over a call that is running now; talking starts with the next session. */
+    setInput(kind) {
+      typeOnly = kind === 'type';
+      if (typeOnly && active() && !textMode() && typed) fallbackToText('chosen');
+    },
+    isTyping: () => typeOnly,
     voiceReady: () => Boolean(voice?.standbyReady),
     handleEvent,
     handleStatus,

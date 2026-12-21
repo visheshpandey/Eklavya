@@ -167,6 +167,29 @@ test('"Continue with text" starts the next session without the voice', async () 
   assert.ok(state().toasts.some((t) => /Voice is off for this session/.test(t.text)));
 });
 
+test('the Talk / Type switch: Type starts every session as text, Talk goes back to the voice', async () => {
+  const { session, voice, state } = setup();
+  session.setInput('type');
+  assert.equal(session.isTyping(), true);
+  session.preconnect();
+  assert.equal(voice.prewarmed ?? 0, 0);                                         // typing: the voice is not warmed up
+  await session.start('test', 5);
+  assert.equal(voice.started.length, 0);
+  assert.equal(state().session.live.text, true);
+  session.stop();
+  session.setInput('talk');
+  await session.start('test', 5);
+  assert.equal(voice.started.length, 1);                                          // the voice is back
+});
+
+test('switching to Type in the middle of a call carries on in text', async () => {
+  const { session, voice, state } = setup();
+  await session.start('test', 5);
+  assert.equal(voice.started.length, 1);
+  session.setInput('type'); await flush();
+  assert.equal(state().session.live.text, true);
+});
+
 test('without a backend there is no text mode: the old behaviour stays', async () => {
   const { session, voice, state } = setup({ withBackend: false });
   voice.failWith = Object.assign(new Error('Microphone permission was denied.'), { code: 'mic' });
