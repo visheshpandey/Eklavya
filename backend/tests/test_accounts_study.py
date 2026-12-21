@@ -13,7 +13,7 @@ from app.api.routes import documents as documents_route
 from app.api.routes import reminders as reminders_route
 from app.config import settings
 from app.errors import BadRequestError
-from app.services import links, mailer, reminders
+from app.services import file_reader, links, mailer, reminders
 from main import app
 
 client = TestClient(app)
@@ -162,10 +162,10 @@ def test_a_scanned_pdf_is_read_by_gemini(monkeypatch):
     from PIL import Image
     buffer = io.BytesIO()
     Image.new("RGB", (200, 100), "white").save(buffer, "PDF")
-    monkeypatch.setattr(documents_route, "read_pdf", lambda raw: NOTES)
+    monkeypatch.setattr(file_reader, "read_pdf", lambda raw, pages=1: NOTES)
     monkeypatch.setattr(documents_route, "ingest_document", lambda user_id, name, content, **_: {"name": name, "chars": len(content)})
     response = client.post("/api/upload-document", files={"file": ("scan.pdf", buffer.getvalue(), "application/pdf")})
-    assert response.status_code == 200 and response.json() == {"name": "scan.pdf", "chars": len(NOTES)}
+    assert response.status_code == 200 and response.json() == {"name": "scan.pdf", "chars": len(NOTES.strip())}
 
 
 def test_import_link_turns_a_link_into_notes(monkeypatch):

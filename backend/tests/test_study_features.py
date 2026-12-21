@@ -200,13 +200,13 @@ def test_photo_of_notes_is_read_by_gemini_and_ingested(monkeypatch):
     def fake_topics(system, prompt, required_keys=(), temperature=0.7, **_):
         return {"success": True, "data": {"topics": ["Bayes Theorem"]}}
 
-    from app.api.routes import documents
-    monkeypatch.setattr(documents, "read_image", fake_read)
+    from app.services import file_reader
+    monkeypatch.setattr(file_reader, "read_image", fake_read)
     monkeypatch.setattr(gemini, "call_llm_json", fake_topics)
     res = client.post("/api/upload-document", files={"file": ("page.JPG", b"\xff\xd8fakejpeg", "image/jpeg")}).json()
     assert seen["mime"] == "image/jpeg" and [t["topic_name"] for t in res["topics_found"]] == ["Bayes Theorem"]
 
-    monkeypatch.setattr(documents, "read_image", lambda data, mime: "")
+    monkeypatch.setattr(file_reader, "read_image", lambda data, mime: "")
     blank = client.post("/api/upload-document", files={"file": ("blank.png", b"x", "image/png")})
     assert blank.status_code == 400 and "photo" in blank.json()["error"]
 
