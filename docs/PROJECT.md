@@ -1,6 +1,6 @@
 # Eklavya: end-to-end project guide
 
-Snapshot: **2026-11-30**. This is the one document to read first. It covers what the product does, how the system is built, how
+Snapshot: **2026-12-21**. This is the one document to read first. It covers what the product does, how the system is built, how
 it is deployed and tested, how to run it, what state it is in, and what is still open. It links to the deeper documents where
 those already hold the detail (request and response shapes, voice protocol, product requirements).
 
@@ -10,16 +10,14 @@ Written for: a new engineer, a reviewer or a judge who needs the whole picture w
 
 ## 0. Read this first: open issues
 
-1. **The login-token secret is committed to git.** `backend/data/.auth_secret` is tracked (it has been in the repository since commit
-   `06a0911`), and `.gitignore` does not exclude it. Anyone who can read the repository can read the secret that signs login tokens.
-   Action needed: remove it from git tracking (`git rm --cached backend/data/.auth_secret`), add it to `.gitignore`, and set a new
-   `AUTH_SECRET` in the Render dashboard. Changing the secret signs everyone out once. Not done yet: it changes git history, so it needs
-   your go-ahead.
-2. **Nothing from the recent work is committed or deployed.** The working branch is `perf/vite-build`. It contains the Vite build,
-   the React port in progress (`frontend/src/`, `frontend/app.html`), and several edits to shared files. Live production still runs
-   the old plain-JavaScript frontend from `main`.
-3. **The React app is partial.** It covers the shell, sign-in, Notes (Library), Flashcards and part of Progress. Today, Ask, Groups,
-   the Study room (voice), the account dialog, onboarding, the 3D layer, and the admin and live pages are not ported. See section 6.3.
+1. **The login-token key is no longer in git (fixed 2026-12-21).** `backend/data/.auth_secret` had been public in the repository since
+   commit `06a0911`. It is now untracked and listed in `.gitignore`. Production was never signing with it: Render uses its own
+   `AUTH_SECRET` (checked on 2026-12-21 by testing a token from the live server against the repository key: no match). The old value
+   stays in git history, which is harmless while nothing uses it; never reuse it anywhere.
+2. **The frontend is React only** (switched 2026-12-13, committed 2026-12-21). `index.html`, `admin.html` and `live.html` are Vite
+   pages; the old hand-built DOM app and `serve.py` are deleted. Run it with `npm run dev`. Section 6 describes it.
+3. **Next work is decided.** Section 12A lists what was chosen on 2026-12-21 (fixes that stop students leaving, subjects and exam
+   dates, written exam practice, a tutor that remembers, a night-before-the-exam mode) and what is saved for later.
 4. **Old handoff is partly stale.** `docs/PROJECT_HANDOFF.md` (2026-11-02) was the previous full handoff. Its API shapes, voice protocol,
    data model and gotchas are copied into Appendix A of this file. Its test counts, React status and deployment details are out of
    date; this document supersedes it for those.
@@ -67,7 +65,7 @@ Eklavya's design goal: the voice call must feel like talking to a person, not li
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI["Frontend: React (in progress) / plain JS (live)"]
+    UI["Frontend: React app (Vite build)"]
     MIC["Microphone + speaker (AudioWorklet)"]
   end
   UI -- "REST/JSON (Bearer token)" --> API["FastAPI backend (Render)"]
@@ -128,7 +126,7 @@ flowchart TB
 ```mermaid
 flowchart LR
   subgraph Dev["Developer machine"]
-    DEVFE["frontend: python serve.py or npm run dev"]
+    DEVFE["frontend: npm run dev (Vite, port 3000)"]
     DEVBE["backend: python main.py (SQLite file)"]
   end
   subgraph Prod["Production"]
@@ -359,38 +357,22 @@ day so nobody is reminded twice.
 
 ### 2A.6 Frontend architecture
 
-**Plain app (live today):**
+**Frontend structure:**
 
 ```mermaid
 flowchart LR
-  HTML["index.html (element ids)"] --> MAIN["js/main.js (wiring)"]
-  MAIN --> ST["state: store, reducer, actions, selectors"]
-  MAIN --> CT["controllers: notes, session, home, notifier"]
-  MAIN --> SV["services: api-client (REST), voice-client (WebSocket, audio)"]
-  MAIN --> CP["components: one file per screen or piece"]
-  CP -->|"subscribe to slices"| ST
-  CP -->|"user intent"| CT
-  CT --> SV
-  CT -->|"dispatch"| ST
-  SV -->|"events"| CT
-```
-
-**React app (in progress):**
-
-```mermaid
-flowchart LR
-  APP["app.html and src/main.jsx"] --> SH["App.jsx shell: lazy sections, address hash, sign-in gate"]
-  SH --> UI["ui: Rail, TopBar, Tabs, Feedback, AuthDialog, Icon"]
-  SH --> VW["views: Library, Flashcards, Progress, Pending placeholders"]
+  APP["index.html and src/main.jsx"] --> SH["App.jsx shell: lazy sections, address hash, sign-in gate"]
+  SH --> UI["ui: Rail, TopBar, Tabs, Feedback, AuthDialog, AccountDialog, Onboarding, Icon"]
+  SH --> VW["views: Today, Study, Ask, Library, Flashcards, Progress, Groups"]
   CORE["core.js: one store, controllers, voice client, sound"] --> HK["hooks.js: useSelector, useT"]
   HK --> UI
   HK --> VW
   VW -->|"actions"| CORE
   UI -->|"actions"| CORE
-  CORE --> ST["js/state, js/controllers, js/services, js/lib (shared with the plain app)"]
+  CORE --> ST["js/state, js/controllers, js/services, js/lib (plain modules, also run by node --test)"]
 ```
 
-**State flow (both apps):**
+**State flow:**
 
 ```mermaid
 flowchart LR
@@ -453,7 +435,7 @@ hashes; reset tokens are stored hashed with a 30-minute expiry; challenge answer
 | Abuse | rate limits per student or address on Ask, generation, voice starts and sign-in; upload size cap; link import blocks private network addresses (SSRF) |
 | Secrets | only `config.py` reads the environment; keys live in Render, Vercel and GitHub secrets, never in the repository |
 | Owner | admin routes need `ADMIN_KEY` in a header and do not exist when it is unset |
-| Known gap | `backend/data/.auth_secret` is tracked in git (section 0) |
+| Signing key | production uses its own `AUTH_SECRET` from the Render dashboard; no key file is tracked in git (section 0) |
 
 ### 2A.9 Limits and scaling
 
@@ -479,7 +461,7 @@ without sleep; keep the frontend on Vercel's CDN; add foreign keys and migration
 | Backend holds the voice session | keys, tools and logs stay server-side | the backend carries audio, so it must stay responsive (lag monitor) |
 | Layered backend with pure domain | rules are testable without the network | some indirection |
 | Prompts as Markdown files | tutor behaviour can be reviewed and changed without code | prompt changes need the real-Gemini checks |
-| Plain frontend first, React port with shared logic | the live product keeps working while the UI is rebuilt | two frontends exist during the migration |
+| React screens over plain shared logic | the store, controllers and helpers run under `node --test` with no browser or build | the JSX screens themselves are checked in the browser, not by the node tests |
 | No database foreign keys | one schema for SQLite and Postgres | integrity depends on code paths and tests |
 | Hosted free tiers | no cost for the pilot | cold starts; SQLite on Render is wiped on deploy |
 
@@ -528,23 +510,20 @@ eklavya/
 │   ├── tests/                    pytest, 399 tests, Gemini replaced by test doubles
 │   ├── scripts/                  check_gemini.py (real-key check), make_vapid_keys.py
 │   ├── demo/                     demo.json and demo notes
-│   └── data/                     local SQLite database and the auth secret file (see section 0)
+│   └── data/                     local SQLite database and the auth secret file (both untracked, see section 0)
 └── frontend/
-    ├── index.html                the live app's page (plain JavaScript)
-    ├── app.html                  the React app's page (in progress)
-    ├── admin.html, live.html     owner's student list; public live dashboard
+    ├── index.html, admin.html, live.html   the three Vite pages: student app, owner's student list, public live dashboard
     ├── config.js                 backend address and user id (window.APP_CONFIG)
-    ├── serve.py                  static dev server for the plain app (no-store caching)
-    ├── vite.config.js            build for the React app and the bundled pages (new)
-    ├── package.json              scripts: dev, build, preview, test
+    ├── vite.config.js            build: the three pages into dist/ (hashed files in dist/build/); static files copied unchanged
+    ├── package.json              scripts: dev (port 3000), build, preview, test
     ├── sw.js, manifest.webmanifest, icons/, fonts/   installable web app
     ├── vercel.json               headers (CSP, caching) and build settings for Vercel
     ├── api/simli-session.js      serverless function holding the avatar service key (optional feature)
     ├── css/                      tokens.css, base.css, components.css, skin.css, shell.css, print.css, live.css, admin.css
-    ├── js/                       the plain app: main.js, components/, controllers/, state/, services/, lib/, motion/, avatar/
-    ├── src/                      the React app (in progress): App.jsx, core.js, hooks.js, tabs.js, ui/, views/
+    ├── src/                      the React app: main.jsx, App.jsx, core.js, hooks.js, tabs.js, ui/, views/, pages/ (admin, live), effects.js, motion.js
+    ├── js/                       plain modules shared by the app and the tests: state/, controllers/, services/, lib/, motion/, widgets/, avatar/
     ├── vendor/                   third-party browser libraries (three.js, gsap, lottie, force-graph, simli)
-    └── tests/                    node:test suites, 316 tests
+    └── tests/                    node:test suites, 297 tests
 ```
 
 ---
@@ -582,7 +561,7 @@ A bad value (for example `PORT=abc`) stops startup with `ConfigError`. Copy `bac
 | `DB_PATH`, `DB_SCHEMA` | `data/eklavya.db` | SQLite file; Postgres schema |
 | `SAMPLES_DIR`, `DEMO_USER_ID` | `../samples`, `1` | demo notes location and the demo student |
 | `APP_TIMEZONE` | `Asia/Kolkata` | the calendar for "today", streaks and reminders when the browser sends no zone |
-| `AUTH_SECRET` | generated into `data/.auth_secret` if empty | signs login tokens (see section 0) |
+| `AUTH_SECRET` | generated into `data/.auth_secret` if empty | signs login tokens. Set it in production: a key file is lost whenever Render's free plan restarts the server, and that would sign everyone out (see section 0) |
 | `APP_URL` | `http://localhost:3000` | address used in emailed links |
 | `GOOGLE_CLIENT_ID` | none | enables Google sign-in |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | none | email (reset links and reminders) |
@@ -696,70 +675,56 @@ Error format and codes: section 4.4. CORS is open to `CORS_ORIGINS`.
 
 ## 6. Frontend in depth
 
-There are two frontends in the repository while the migration is in progress.
+The frontend is React, built by Vite into three pages. Screens live in `src/`; the store, controllers, services and plain helpers
+live in `js/`, so `node --test` can run them without a browser or a build.
 
-| | Plain app (live) | React app (in progress) |
+| Part | Where | What it does |
 |---|---|---|
-| Entry page | `frontend/index.html` → `js/main.js` | `frontend/app.html` → `src/main.jsx` |
-| Build | none; ES modules served as files | Vite (`npm run build`) |
-| State | `js/state/` store, actions, reducer, selectors | the same store, read through hooks (`src/hooks.js`) |
-| Logic | `js/controllers/`, `js/services/`, `js/lib/` | reused unchanged (`src/core.js` wires them) |
-| UI | `js/components/*.js` (DOM built by hand) | `src/ui/*.jsx`, `src/views/*.jsx` |
-| Styles | `css/*` | the same `css/*` (class names kept) |
+| Pages | `index.html` → `src/main.jsx`; `admin.html` → `src/pages/Admin.jsx`; `live.html` → `src/pages/Live.jsx` | the student app, the owner's student list, the public live dashboard |
+| State | `js/state/` (store, reducer, actions, selectors) | one store, read in React through `src/hooks.js` |
+| Logic | `js/controllers/`, `js/services/`, `js/lib/` | wired once in `src/core.js`; no React inside |
+| Screens | `src/views/*.jsx`: Today, Study, Ask, Library, Flashcards, Progress, Groups | what the student sees |
+| Shared UI | `src/ui/*.jsx` | rail, top bar, tabs, sign-in, account and command-menu dialogs, onboarding, tour, feedback, icon |
+| Effects | `src/effects.js`, `src/motion.js`, `js/motion/`, `js/widgets/` | reveal and count-up animation, the 3D scenes (three.js engines driven from React), the wake-up note |
+| Styles | `css/*` | tokens, base, components, skin, shell, print, live and admin styles |
 
-### 6.1 Plain app
+### 6.1 How it fits together
 
-`js/main.js` builds the store, services and controllers, then mounts each component on an element of `index.html`. Components
-render state and report intent; only `services/` touches the network. Model output is only ever written with `textContent`.
-Async work never outlives its session: the voice client numbers each session and ignores late leftovers.
+`src/core.js` builds the store, services and controllers once. Screens render state and report intent; only `services/` touches the
+network. Model output is only ever shown as text, never as HTML. Async work never outlives its session: the voice client numbers
+each session and ignores late leftovers.
 
 Notable pieces: `services/voice-client.js` (microphone, WebSocket, audio playback and barge-in), `services/api-client.js` (REST, the
 only HTTP code), `controllers/session-controller.js` (voice session logic, text-mode fallback), `controllers/notes-controller.js`
 (uploads, demo, removal), `controllers/home-controller.js` (Today, flashcards, plan), `lib/strings.js` (English and Hindi text).
 
-### 6.2 React app
+### 6.2 The shell and its parts
 
 * `src/core.js` builds the single store and the controllers once, and attaches the voice client. It also holds small cross-screen
   signals (`bus`, `uploads`, `voiceHooks`).
 * `src/hooks.js`: `useSelector(selector)` subscribes to a slice of the store; `useT()` returns the translator in the current language.
 * `src/App.jsx`: the shell. It loads sections lazily (each one is a separate download), keeps the address hash in step with the open
   section, and shows the sign-in dialog until the visitor chooses an identity. No data is requested before that.
-* `src/ui/`: rail, top bar, tabs (keyboard and phone bar), banner and toasts, sign-in dialog, icon.
-* `src/views/`: `Progress.jsx` (stat tiles, badges), `Flashcards.jsx` (review session, mock round, decks), `Library.jsx` (notes, search, link import, demo), `Pending.jsx` (placeholder for sections not yet ported).
+* `src/ui/`: rail, top bar, tabs (keyboard and phone bar), banner and toasts, the sign-in, account and command-menu dialogs, onboarding, tour, feedback, icon.
+* `src/views/`: one file per section (`Today`, `Study`, `Ask`, `Library`, `Flashcards`, `Progress`, `Groups`); the biggest two keep their parts in the `study/` and `progress/` folders.
+* `src/tabs.js`: the list of sections shown in the rail and the phone bar.
 
-### 6.3 Migration status
+### 6.3 What was checked after the switch (2026-12-13)
 
-| Section or part | React status | Source in the plain app |
-|---|---|---|
-| Shell: rail, top bar, tabs, banner, toasts, theme, language, streak | done | `nav-tabs`, `rail`, `theme-toggle`, `banner`, `toasts`, `header-controls` |
-| Sign-in dialog, guest | done | `auth-dialog` |
-| Notes (Library) | done, tested end to end | `library`, `link-import`, `header-controls` |
-| Flashcards | done, tested with real cards | `flashcards`, `flashcard-review` |
-| Progress: stat tiles, badges | done | `stat-tiles`, `badges-view` |
-| Progress: concept map, mastery chart and rows, misconceptions, history, results, mock exam, study pack, decision log, 3D graph | not ported | `concept-map`, `mastery-chart`, `mastery-rows`, `alerts-list`, `history-list`, `results-list`, `mock-exam`, `study-pack`, `decision-log`, `motion/graph-3d` |
-| Today (route, plan, subjects, exam planner) | not ported | `today-view`, `today-home`, `exam-planner` |
-| Ask | not ported | `ask-view` |
-| Study groups and challenges | not ported | `groups-view`, `challenge-view`, `demo-circle` |
-| Study room (orb, modes, call, whiteboard, mentor avatar, quiz, viva, debate) | not ported | `study-*`, `session-orb`, `stage-tools`, `chat`, `whiteboard`, `viva-card`, `debate-*`, `quiz-card`, `call-screen`, `avatar`, `motion/*` |
-| Account dialog (reminders, password, delete, sign out) | not ported | `account-dialog` |
-| Onboarding, guided demo, tour, intro, welcome | not ported | `onboarding`, `guide`, `tour`, `intro`, `welcome` |
-| Command menu (Ctrl+K), toasts for wake-up | not ported | `command-menu`, `wake-toast` |
-| Admin page and public live page | not ported | `admin.html`/`js/admin.js`, `live.html`/`js/live.js` |
-| Deleting the plain app and its HTML | after the switch | all of `js/components`, `index.html` |
-
-Decision recorded: the end state is 100 percent React. The plain app stays live until the React app matches it, then `app.html`
-becomes `index.html` and the old files are deleted. The CSS and the non-UI logic carry over.
+Deployed to production the same day and walked through in headless Chrome with no console errors: guest sign-in, demo notes, every
+screen, Ask, flashcards, a test round and the live page. **Not verified:** a real signed-in account (sign-up, account dialog,
+onboarding, real groups and challenges), Google sign-in, real microphone speech, viva and debate modes, photo upload, and the
+owner's student list with the production key.
 
 ### 6.4 Build and run
 
 ```
 cd frontend
 npm install
-npm run dev          # Vite dev server for the React app; open /app.html at the address Vite prints
+npm run dev          # Vite dev server with hot reload on http://localhost:3000
 npm run build        # production bundle in dist/ (what Vercel runs)
 npm run preview      # serve dist/ locally
-npm test             # node:test suites for the shared logic (316 tests)
-python serve.py      # the plain app on http://localhost:3000 (no build)
+npm test             # node:test suites for the shared logic (297 tests)
 ```
 
 Backend address: `frontend/config.js` sets `apiBase`. Locally it points at `http://localhost:5002` (it must match the backend `PORT`).
@@ -768,10 +733,12 @@ The override `?api=<url>` works for a single test. Note: the deployed backend on
 
 ### 6.5 Design
 
-The look comes from `docs/design/new-frontend/`: paper background, forest green, terracotta, amber for "the tutor is speaking",
-DM Sans, DM Mono, Instrument Serif and Kalam for the whiteboard (bundled in `frontend/fonts`). Radii are small (4 px panels, 6 px
-controls). Accessibility rules already in place: WAI-ARIA tabs, real `<dialog>` elements, polite live regions for tutor turns and
-call state, keyboard-operable concept map, reduced-motion support. axe-core reported zero violations on the main screens (earlier build).
+The layout comes from `docs/design/new-frontend/`, in a sky-blue palette (main colour `#bfd5ea`, accent `#2b5c88`; every value is in
+`css/tokens.css`). Light is the default; dark follows the OS or the toggle. Amber means "the tutor is speaking". Type is DM Sans, DM Mono,
+Instrument Serif and Kalam for the whiteboard (bundled in `frontend/fonts`); no text is smaller than 13 px (a test checks it).
+Radii are small (4 px panels, 6 px controls). Accessibility rules in place: WAI-ARIA tabs, real `<dialog>` elements, polite live regions for
+tutor turns and call state, keyboard-operable concept map, reduced-motion support. axe-core reported zero violations on the main
+screens (earlier build).
 
 ---
 
@@ -779,11 +746,11 @@ call state, keyboard-operable concept map, reduced-motion support. axe-core repo
 
 | Part | Where | How it deploys |
 |---|---|---|
-| Frontend | Vercel, project in `frontend/.vercel` | manual: `vercel --prod` from `frontend/`. The branch adds `buildCommand: npm run build` and `outputDirectory: dist`, so the build must pass first. |
+| Frontend | Vercel, project in `frontend/.vercel` (not connected to GitHub) | manual: `vercel deploy --prod --yes` from `frontend/`. `vercel.json` sets `buildCommand: npm run build` and `outputDirectory: dist`, so the build must pass first. |
 | Backend | Render free plan, Singapore | automatic on push to `main`, using `render.yaml` (`rootDir: backend`, start command with WebSocket keepalive settings, health check `/`). The free plan sleeps after about 15 minutes idle; the first request can take about a minute. |
 | Database | Neon Postgres | `DATABASE_URL` in Render. Without it, SQLite on Render's disk is wiped on each deploy (free plan has no persistent disk). |
-| Reminders | GitHub Actions cron (`reminders.yml`) | calls `POST /api/reminders/run` daily with `X-Cron-Secret`. Needs repository secrets `API_URL` and `CRON_SECRET`. |
-| Keep-awake | GitHub Actions (`keep-awake.yml`) | pings `/api/health`. The schedule is commented out; enable it for judging (2 to 6 December 2026). |
+| Reminders | GitHub Actions cron (`reminders.yml`) | calls `POST /api/reminders/run` daily with `X-Cron-Secret`. Needs repository secrets `API_URL` and `CRON_SECRET`. Its last six scheduled runs failed and started 4 to 17 hours late; a different scheduler is planned (section 12A). |
+| Keep-awake | GitHub Actions (`keep-awake.yml`) | pings `/api/health` by hand only. The schedule is commented out, so nothing keeps the free server awake and no Render hours are used (plan in section 12A). |
 | Continuous integration | GitHub Actions (`ci.yml`) | runs backend pytest and frontend `npm test` on push and pull request. No secrets; tests never call Gemini. |
 
 Production addresses: frontend `https://eklavya-lime.vercel.app`, backend `https://eklavya-api-1bhf.onrender.com`.
@@ -792,7 +759,7 @@ Environment variables in production (names only; values live in the Render and V
 repository): `GEMINI_API_KEY` (set in Render dashboard), `AUTH_SECRET` (generated by Render), `CORS_ORIGINS`, `DATABASE_URL`, and,
 if the features are used, `GOOGLE_CLIENT_ID`, the `SMTP_*` set, the `VAPID_*` set, `CRON_SECRET`, `ADMIN_KEY`, `APP_URL`.
 
-Security headers and the Content Security Policy live in `frontend/vercel.json`. Scripts are allowed from `'self'` and the Google sign-in script; connections are allowed only to the backend, Google sign-in, Gemini and Simli. Frame ancestors are denied. The earlier script hash was removed on the branch, because the bundled build no longer has the inline script it protected (the test for it was updated to match).
+Security headers and the Content Security Policy live in `frontend/vercel.json`. Scripts are allowed from `'self'` and the Google sign-in script; connections are allowed only to the backend, Google sign-in, Gemini and Simli. Frame ancestors are denied. The earlier script hash is gone, because the bundled build has no inline script to protect (the test for it matches).
 
 ---
 
@@ -807,8 +774,8 @@ python main.py                 :: PORT from .env, default 5000 (the frontend con
 
 :: frontend (second terminal)
 cd frontend
-python serve.py                :: plain app on http://localhost:3000
-:: or: npm install && npm run dev   (React app)
+npm install
+npm run dev                    :: the app on http://localhost:3000
 ```
 
 Open the page in Chrome. Voice needs a microphone permission and headphones are recommended. Without a microphone the same tutoring runs in text mode.
@@ -827,7 +794,7 @@ python scripts/check_gemini.py
 | Suite | Command | Count | Needs |
 |---|---|---|---|
 | Backend unit and API tests | `cd backend && python -m pytest -q` | 399 collected | nothing (Gemini is faked) |
-| Frontend logic tests | `cd frontend && npm test` | 316 | nothing |
+| Frontend logic tests | `cd frontend && npm test` | 297 | nothing |
 | Real-browser checks | `tools/smoke/` (see its README) | 4 scripts | Chrome, a fake microphone, a real Gemini key, a throwaway backend |
 | Gemini configuration | `python backend/scripts/check_gemini.py` | | a real Gemini key |
 
@@ -878,9 +845,7 @@ Logs: the backend logs at `LOG_LEVEL`. Agent decisions are stored in `agent_logs
 |---|---|
 | Product features in section 1.1 | built and in the live app |
 | Backend | complete for current features; 399 tests |
-| Plain frontend (live) | complete; 316 logic tests |
-| React frontend | partial (section 6.3); branch `perf/vite-build`, uncommitted |
-| Vite build | works locally (`npm run build`); not yet deployed |
+| Frontend | React only (Vite), live on Vercel; 297 logic tests |
 | Accounts, Google, reset email, reminders | built; each needs its settings (section 7) |
 | Pilot with real students | planned, not started (see [PILOT.md](PILOT.md)) |
 | Play Store packaging | last; not started |
@@ -892,13 +857,42 @@ data export for students, and Play Store packaging.
 
 ---
 
+## 12A. Next work (decided 2026-12-21)
+
+A review from a student's point of view found that college exams are written, one subject at a time, and students prepare from old
+papers, while the app only had multiple-choice tests, one exam date, and a tutor that forgets the student after every call. Five
+steps were chosen. Each is tested and released before the next one starts.
+
+| Step | What | Main files |
+|---|---|---|
+| 0 | Commit and publish the React work; stop tracking the signing key | `.gitignore`, `backend/data/` |
+| 1 | Fixes first: other students can no longer open someone's notes by number; a guest who signs up keeps their notes and progress; new questions in every test instead of repeats; PPTX, DOCX and Markdown files and pasted text; page numbers in sources; code, tables and maths drawn correctly; the study plan says what does not fit; a visible Talk / Type switch; no reminder switch until reminders work; a privacy page | `services/access.py` (new), `accounts.adopt_guest`, `agents/quiz.py`, `domain/pdf.py`, `domain/planner.py`, `js/lib/markdown.js` |
+| 2 | Subjects, units and one exam date per subject; the plan and a "ready" figure follow them; the files of one subject share one topic list | `subjects` and `units` tables, `services/subjects.py` |
+| 3 | Written exam practice: old papers read into questions ("asked in 4 of 5 papers"), 2, 5 and 10 mark answers typed, spoken or photographed, marked point by point (the server adds up the marks; Gemini only judges which points are covered) | `agents/papers.py`, `agents/written.py`, `domain/marking.py` |
+| 4 | A tutor that remembers: a private note about the student in the voice prompt, written lesson notes after each call, past lessons, minutes left today and a calm wrap-up before the call limit | `services/student_context.py`, `agents/lesson_notes.py` |
+| 5 | Night before the exam: one-page revision sheets per unit, an hour-by-hour plan, flashcards and sheets that work offline | `agents/revision_sheet.py`, `domain/cram.py`, `js/lib/offline.js` |
+
+Rules for every step: a new table also goes into the delete-account and delete-notes lists (`accounts._USER_TABLES`,
+`services/documents._PROGRESS_TABLES`); new Gemini calls go through `ai/gemini.py` and the rate limit, and their results are stored;
+every new label has English and Hindi text.
+
+**Saved for later: keep the free server awake and send reminders on time.** Nothing keeps it awake today. Render's free plan gives
+750 hours a month per account: awake all day uses about 744, awake from 7 am to 1 am about 558. The plan is a free cron-job.org
+account (time zone India) with two jobs: `GET /api/health` every 10 minutes from 7 am to 1 am, and `POST /api/reminders/run` at 7 pm
+with the `X-Cron-Secret` header. First change that endpoint to answer at once and send in the background; then add a `REMINDERS_ON`
+setting and remove `keep-awake.yml` and the schedule in `reminders.yml`. The other choice is Render Starter (about $7 a month, no sleeping).
+
+**Also later:** WhatsApp join links, voice placement interviews, diagrams on the board, more Indian languages, a teacher view, a
+second Gemini key, removing unused server addresses, Play Store.
+
+---
+
 ## 13. Decisions that are settled
 
 * One AI vendor (Gemini) for text, voice, vision and embeddings. No fallback content.
 * Backend layers and dependency direction (section 4.1).
 * Frontend data contract is REST plus one WebSocket; the frontend can be replaced without touching the backend.
-* Frontend goal is 100 percent React, switched over only after parity is checked side by side.
-* The live site keeps running the plain app until the switch.
+* The frontend is React only (switched 2026-12-13); the store, controllers and helpers stay plain modules that `node --test` can run.
 * Hosting: Vercel (frontend), Render (backend), Neon (database), GitHub Actions (cron and CI).
 
 ---

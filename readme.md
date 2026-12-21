@@ -109,10 +109,11 @@ python main.py
 
 :: 2. frontend (second terminal)
 cd frontend
-python serve.py
+npm install
+npm run dev
 ```
 
-Open http://localhost:3000 in **Chrome**. Ports: backend `PORT` in `backend/.env`; frontend `PORT` in `frontend/serve.py`;
+Open http://localhost:3000 in **Chrome**. Ports: backend `PORT` in `backend/.env`; frontend port 3000 is set in `frontend/vite.config.js`;
 the page finds the backend through `apiBase` in `frontend/config.js` (it must match the backend port).
 
 ## Test
