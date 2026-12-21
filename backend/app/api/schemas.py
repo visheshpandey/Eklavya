@@ -156,3 +156,30 @@ class ChallengeCreate(BaseModel):
 class ChallengePlay(BaseModel):
     answers: dict[str, str] = Field(default_factory=dict)
     seconds: int = Field(default=0, ge=0, le=36000)
+
+
+class WrittenNew(BaseModel):
+    topic_id: int
+    marks: int = 5
+
+
+class WrittenAnswer(BaseModel):
+    answer: str = Field(max_length=8000)
+    via: str = Field(default="typed", max_length=10)
+
+
+class WrittenPaper(BaseModel):
+    subject_id: int
+    pattern: list[list[int]] = Field(default=[[5, 2], [3, 5]], max_length=6)   # [[how many, marks each], ...]
+
+
+class PaperText(BaseModel):
+    subject_id: int
+    text: str = Field(min_length=30, max_length=400_000)
+    title: str = Field(default="", max_length=80)
+
+
+class ReportProblem(BaseModel):
+    kind: str = Field(max_length=20)       # question | marks | answer | other
+    ref_id: int | None = None
+    message: str = Field(default="", max_length=1000)

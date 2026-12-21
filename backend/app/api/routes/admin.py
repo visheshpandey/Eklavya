@@ -8,6 +8,7 @@ import hmac
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from app import db
 from app.api.routes.auth import client_ip
 from app.config import settings
 from app.errors import NotFoundError, UnauthorizedError
@@ -37,6 +38,15 @@ def students(request: Request):
 def student(user_id: int, request: Request):
     _require_key(request)
     return JSONResponse(admin_students.detail(user_id), headers=NO_STORE)
+
+
+@router.get("/api/admin/reports")
+def reports(request: Request):
+    """The "Report a problem" notes students sent, newest first, with the question or answer they were looking at."""
+    _require_key(request)
+    rows = db.query("SELECT r.id, r.user_id, r.kind, r.ref_id, r.message, r.created_at, q.question, q.marks FROM reports r "
+                    "LEFT JOIN written_questions q ON q.id = r.ref_id AND r.kind IN ('question', 'marks', 'answer') ORDER BY r.id DESC LIMIT 200")
+    return JSONResponse({"reports": rows}, headers=NO_STORE)
 
 
 @router.get("/api/admin/export")

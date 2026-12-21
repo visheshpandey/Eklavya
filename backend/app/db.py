@@ -36,6 +36,20 @@ CREATE TABLE IF NOT EXISTS subjects (
 CREATE TABLE IF NOT EXISTS units (
     id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER, position INTEGER DEFAULT 0, name TEXT
 );
+CREATE TABLE IF NOT EXISTS papers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, subject_id INTEGER, title TEXT, year TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS written_questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, topic_id INTEGER, paper_id INTEGER, subject_id INTEGER, topic_hint TEXT,
+    question TEXT, marks INTEGER, points TEXT, model_answer TEXT, source TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS written_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, question_id INTEGER, topic_id INTEGER, answer TEXT, via TEXT, score REAL,
+    max_marks REAL, covered TEXT, missing TEXT, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, ref_id INTEGER, message TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER, topic_id INTEGER,
     heading TEXT, text TEXT, page INTEGER

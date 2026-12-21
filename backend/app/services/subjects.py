@@ -122,6 +122,9 @@ def delete_subject(user_id: int, subject_id: int) -> None:
 
 
 def drop(subject_id: int) -> None:
+    db.execute("DELETE FROM written_attempts WHERE question_id IN (SELECT id FROM written_questions WHERE subject_id = ?)", (subject_id,))
+    db.execute("DELETE FROM written_questions WHERE subject_id = ?", (subject_id,))
+    db.execute("DELETE FROM papers WHERE subject_id = ?", (subject_id,))
     db.execute("DELETE FROM units WHERE subject_id = ?", (subject_id,))
     db.execute("DELETE FROM subjects WHERE id = ?", (subject_id,))
 

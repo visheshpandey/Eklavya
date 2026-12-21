@@ -5,7 +5,7 @@ from app.services import subjects
 
 # tables that hold per-student progress keyed by topic
 _PROGRESS_TABLES = ("quiz_attempts", "misconceptions", "study_missions", "learner_mastery", "learner_state", "mastery_events",
-                    "flashcards", "vivas", "debates", "boards")
+                    "flashcards", "vivas", "debates", "boards", "written_attempts", "written_questions")
 
 
 def delete_document(user_id: int, document_id: int) -> None:

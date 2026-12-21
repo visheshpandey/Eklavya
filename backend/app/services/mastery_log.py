@@ -3,7 +3,7 @@ It is what the "Precision 38% -> 46%" message, the sparkline on Progress and the
 from app import db
 from app.domain import mastery as math_
 
-SOURCES = ("quiz", "voice", "flashcard", "viva", "debate", "demo")
+SOURCES = ("quiz", "voice", "flashcard", "viva", "debate", "written", "demo")
 
 
 def current(user_id: int, topic_id: int) -> float:

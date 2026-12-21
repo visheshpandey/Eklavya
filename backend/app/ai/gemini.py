@@ -192,6 +192,18 @@ def read_image(data: bytes, mime_type: str) -> str:
     return _read([types.Part.from_bytes(data=data, mime_type=mime_type), IMAGE_PROMPT], "photo", PHOTO_BUSY_MESSAGE)
 
 
+HANDWRITING_PROMPT = ("This is a photo of a student's handwritten exam answer. Copy the text exactly as written, in the same language "
+                      "(English, Hindi or Hinglish). Do NOT correct spelling or facts and do NOT add anything. Return only the text.")
+
+
+def read_handwriting(data: bytes, mime_type: str) -> str:
+    """The words of a photographed answer, copied without fixing them. Raises ``LLMError`` if Gemini fails or finds no text."""
+    text = _read([types.Part.from_bytes(data=data, mime_type=mime_type), HANDWRITING_PROMPT], "photo", PHOTO_BUSY_MESSAGE)
+    if len(text.strip()) < 3:
+        raise LLMError("Could not read any writing in this photo. Try a sharper, well-lit photo.")
+    return text.strip()
+
+
 def read_pdf(data: bytes, pages: int = 1) -> str:
     """Text of a PDF that has no text layer (scanned pages): Gemini reads the page images.
     With `pages` above 1 each page's text follows a '### Page k' line, so it can be filed under its own page."""
