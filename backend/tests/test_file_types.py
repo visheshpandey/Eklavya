@@ -227,5 +227,5 @@ def test_slides_are_not_turned_into_one_topic_per_bullet(student, topics):
     headers, _ = student
     upload(headers, "deck.pptx", make_pptx())
     upload(headers, "notes.md", b"# Indexing\n\nA B-tree keeps keys sorted for fast search in a database.")
-    assert "Do NOT make a topic out of each bullet line" in topics[0]       # the deck is told it is slides
-    assert "Do NOT make a topic out of each bullet line" not in topics[1]   # other files are not
+    assert "--- Slide 1 ---" in topics[0] and "Never make a topic out of a bullet line" in topics[0]   # the deck is told it is slides, and each slide is labelled
+    assert "Never make a topic out of a bullet line" not in topics[1]   # other files are not
