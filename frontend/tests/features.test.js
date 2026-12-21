@@ -10,7 +10,6 @@ import { createNotifier } from '../js/controllers/notifier.js';
 import { createSessionController } from '../js/controllers/session-controller.js';
 import { createHomeController } from '../js/controllers/home-controller.js';
 import { HINDI_KEYS, KEYS, t, uiLang } from '../js/lib/strings.js';
-import { masteryStep, ringLayout } from '../js/components/concept-map.js';
 
 const run = (...acts) => acts.reduce((state, action) => reducer(state, action), initialState);
 
@@ -171,11 +170,3 @@ test('home: a failed save shows the backend message; a failed background refresh
   assert.equal(store.getState().banner, null);
 });
 
-// ------------------------------------------------------------------ concept map maths
-test('concept map: mastery picks one of five colour steps; topics sit evenly on a ring', () => {
-  assert.deepEqual([0, 19, 21, 50, 79, 100].map(masteryStep), [1, 1, 2, 3, 4, 5]);
-  const ring = ringLayout(4, 400);
-  assert.equal(ring.length, 4);
-  assert.ok(Math.abs(ring[0].x - 200) < 1e-9 && ring[0].y < 200);       // first topic at the top
-  assert.ok(Math.abs(ring[2].x - 200) < 1e-9 && ring[2].y > 200);       // opposite one at the bottom
-});

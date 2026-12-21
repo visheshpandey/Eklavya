@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GUIDE_STEPS, allDone, canOpen, doneCount, readGuide, writeGuide } from '../js/components/guide.js';
+import { GUIDE_STEPS, allDone, canOpen, doneCount, readGuide, writeGuide } from '../js/lib/guide.js';
 
 const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); } }; };
 const FRESH = { open: false, min: false, dismissed: false, finished: false, done: {} };

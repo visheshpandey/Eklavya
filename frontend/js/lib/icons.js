@@ -70,6 +70,7 @@ export function icon(name, { size = 20 } = {}) {
 }
 
 export const ICON_NAMES = Object.keys(PATHS);
+export const ICON_PATHS = PATHS;   // the trusted static SVG markup, for the React Icon component
 
 /** Replace every `<span data-icon="name" data-size="18">` placeholder in the page with the real icon. */
 export function hydrateIcons(root = document) {

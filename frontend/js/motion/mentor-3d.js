@@ -6,7 +6,7 @@ import { THREE, createStage } from './scene-kit.js';
 
 const SKIN = { mentor: 0xe9b98f, senior: 0xd9a47a };
 const HAIR = { mentor: 0x2b2622, senior: 0x3a2a1f };
-const TOP = { mentor: 0x29483e, senior: 0xb8604a };
+const TOP = { mentor: 0x2b5c88, senior: 0xb8604a };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 

@@ -56,8 +56,8 @@ test('plural strings agree with their number, and no UI string uses "(s)"', () =
   assert.equal(`${plural(2, 'misconception')} resolved`, '2 misconceptions resolved');
   assert.equal(`${plural(0, 'misconception')} resolved`, '0 misconceptions resolved');
   const root = fileURLToPath(new URL('../js/', import.meta.url));
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.js') ? [join(dir, e.name)] : []));
-  for (const file of walk(root)) {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : /\.jsx?$/.test(e.name) ? [join(dir, e.name)] : []));
+  for (const file of [...walk(root), ...walk(join(root, '../src/'))]) {
     const bad = readFileSync(file, 'utf8').split('\n').filter((l) => /[a-z]\((s|es)\)/.test(l) && /['"`]/.test(l) && !/\.(some|map|filter|find|reduce|every)\(/.test(l));
     assert.deepEqual(bad, [], `${file} has an "(s)" in a string`);
   }

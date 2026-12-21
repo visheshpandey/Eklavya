@@ -82,7 +82,7 @@ test('the board list is capped, and a new session starts with a clean board', ()
 
 
 test('the whiteboard folds away only while a test question is open, and is back for the summary', async () => {
-  const { boardFoldedFor } = await import('../js/components/whiteboard.js');
+  const { boardFoldedFor } = await import('../js/lib/board.js');
   assert.equal(boardFoldedFor({ phase: 'test', topic: 'Precision' }), true);
   assert.equal(boardFoldedFor({ phase: 'teaching' }), false);
   assert.equal(boardFoldedFor({ phase: 'summary' }), false);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { replanNote, agentLine } from '../js/components/exam-planner.js';
+import { replanNote, agentLine } from '../js/lib/planner.js';
 
 test('the re-plan sentence is shown when the agent sent one', () => {
   assert.equal(replanNote({ replan: { message: ' You missed 2 days; I moved Paging to Friday. ' } }), 'You missed 2 days; I moved Paging to Friday.');

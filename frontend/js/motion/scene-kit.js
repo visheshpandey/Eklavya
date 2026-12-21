@@ -38,7 +38,7 @@ export function createStage(host, { fov = 28, position = [0, 4.0, 3.6], target =
   key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 14 });
   scene.add(key);
-  scene.add(new THREE.HemisphereLight(0xfffaf0, 0x29483e, 0.25));   // a little green bounce from the hero behind
+  scene.add(new THREE.HemisphereLight(0xfffaf0, 0x2b5c88, 0.25));   // a little green bounce from the hero behind
 
   if (floor) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ color: 0x0d1a14, opacity: 0.34 }));

@@ -1,5 +1,5 @@
 // Small helpers shared by every motion and 3D module: capability checks, one-time script loading, "run when visible".
-export const PALETTE = { paper: '#f2efe7', green: '#29483e', greenSoft: '#5f8a69', terracotta: '#b8604a', gold: '#b9853f', ink: '#24302d' };
+export const PALETTE = { paper: '#f1f6fb', green: '#2b5c88', greenSoft: '#5a8fc2', terracotta: '#b8604a', gold: '#b9853f', ink: '#1c2a3b' };
 
 /** A machine that cannot keep up with the 3D (measured once, remembered): the drawn versions are used instead. `eklavya.noguard` switches the check off. */
 /** Lite mode: no 3D, the drawn mentor, no extra motion. The student's own choice ('1' / '0') wins; with no choice a 2G/3G connection or Data Saver turns it on. */

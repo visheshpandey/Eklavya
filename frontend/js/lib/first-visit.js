@@ -39,5 +39,5 @@ export const TOUR_STEPS = [
   { view: 'study', target: '#mentorFrame', title: 'Study room', text: 'Eklavya teaches you by voice in English, Hindi or Hinglish. You can also type in the chat.' },
   { view: 'ask', target: '#askForm', fallback: '#askChat', title: 'Ask', text: 'Every answer shows the exact passage from your notes.' },
   { view: 'flashcards', target: '.fcstage', fallback: '#fcReview', title: 'Flashcards and Progress', text: 'A forgetting curve decides what you revise next, and your mastery moves with every card.' },
-  { view: 'today', target: '#behindScenes', title: 'Behind the scenes', text: 'See what each AI agent decided and why.' },
+  { view: 'today', target: '#route', title: 'Today', text: 'Your three steps for the day. Start here each time you open Eklavya.' },
 ];

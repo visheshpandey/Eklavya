@@ -11,7 +11,7 @@ function memoryStorage(initial = {}) {
 test('a new demo session (a new guest token) clears the guided-demo checklist; the same session keeps it', async () => {
   globalThis.localStorage = memoryStorage({ 'eklavya.guide': JSON.stringify({ open: true, dismissed: true, finished: true, done: { ask: true, talk: true, test: true, progress: true } }) });
   const { saveGuestToken, chooseGuest, signOut, GUIDE_KEY } = await import('../js/lib/session.js');
-  const { readGuide, doneCount } = await import('../js/components/guide.js');
+  const { readGuide, doneCount } = await import('../js/lib/guide.js');
   assert.equal(doneCount(readGuide(globalThis.localStorage)), 4);               // an old session's ticks
   saveGuestToken('a-new-private-guest');                                         // a new demo session starts
   const fresh = readGuide(globalThis.localStorage);

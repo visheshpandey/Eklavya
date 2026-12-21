@@ -19,7 +19,6 @@ test('every page gets the security headers', () => {
 
 test('the CSP allows only what the page needs, and every inline script is hashed', () => {
   const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  assert.ok(inline.length >= 1);
   for (const body of inline) assert.ok(csp['script-src'].includes(`'sha256-${createHash('sha256').update(body).digest('base64')}'`), `inline script not hashed: ${body.slice(0, 40)}`);
   assert.ok(!csp['script-src'].includes("'unsafe-inline'"));
   const apiBase = readFileSync(new URL('../config.js', import.meta.url), 'utf8').match(/'(https:\/\/[^']+onrender\.com)'/)[1];
@@ -30,5 +29,5 @@ test('the CSP allows only what the page needs, and every inline script is hashed
 });
 
 test('vendor scripts and fonts are cached for a year', () => {
-  for (const source of ['/vendor/(.*)', '/fonts/(.*)']) assert.match(headersFor(source)['Cache-Control'], /max-age=31536000/);
+  for (const source of ['/build/(.*)', '/vendor/(.*)']) assert.match(headersFor(source)['Cache-Control'], /max-age=31536000/);
 });

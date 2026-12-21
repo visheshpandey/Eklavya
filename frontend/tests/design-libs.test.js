@@ -111,7 +111,7 @@ test('sound: off means silence, on makes a page turn, the choice is remembered a
 });
 
 test('the opening animation plays once, never for reduced motion, a repeat visit or a link to a specific screen', async () => {
-  const { shouldPlayIntro } = await import('../js/components/intro.js');
+  const { shouldPlayIntro } = await import('../js/widgets/intro.js');
   assert.equal(shouldPlayIntro({ reduceMotion: false, seen: false, deepLink: false }), true);
   assert.equal(shouldPlayIntro({ reduceMotion: true, seen: false, deepLink: false }), false);
   assert.equal(shouldPlayIntro({ reduceMotion: false, seen: true, deepLink: false }), false);
@@ -119,7 +119,7 @@ test('the opening animation plays once, never for reduced motion, a repeat visit
 });
 
 test('the streak card words its note for no streak, a first day and a run', async () => {
-  const { streakNote } = await import('../js/components/rail.js');
+  const { streakNote } = await import('../js/lib/streak.js');
   assert.equal(streakNote(0), 'Study today to start a streak.');
   assert.equal(streakNote(1), 'A first day. Come back tomorrow.');
   assert.equal(streakNote(7), '7 days in a row. Keep it going.');
@@ -135,17 +135,6 @@ test('plan items are grouped by subject so the prefix is said once', async () =>
     { topic: 'Software: Deadlocks', kind: 'learn' }, { topic: 'Maths: Limits', kind: 'revise' }, { topic: 'Software: Paging', kind: 'test' }, { topic: 'Recall', kind: 'learn' }]);
   assert.deepEqual(groups.map((g) => [g.subject, g.items.map((i) => i.shortTopic)]),
     [['Software', ['Deadlocks', 'Paging']], ['Maths', ['Limits']], [null, ['Recall']]]);
-});
-
-test('a long concept-map name wraps onto two lines and is cut only when it cannot fit', async () => {
-  const { wrapLabel } = await import('../js/components/concept-map.js');
-  assert.deepEqual(wrapLabel('Classification in Machine Learning'), ['Classification in', 'Machine Learning']);
-  assert.deepEqual(wrapLabel('Precision'), ['Precision']);
-  assert.deepEqual(wrapLabel('OS: Processes and Threads'), ['OS: Processes and', 'Threads']);
-  const long = wrapLabel('Introduction to the mathematical foundations of statistical learning theory and its applications');
-  assert.equal(long.length, 2);
-  assert.ok(long[1].endsWith('…'));
-  assert.deepEqual(wrapLabel(''), []);
 });
 
 test('the picked topic turns to the front of the ring, by the short way', () => {

@@ -1,10 +1,9 @@
 // Service worker: lets the app be installed and open without a network.
 // Same-origin page files: network first (always the newest code when online), the cached copy when offline.
 // The backend API (another origin) and the voice WebSocket are never cached: answers must be live.
-const CACHE = 'eklavya-shell-v6';
-const SHELL = ['./', './index.html', './config.js', './js/wake.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
-  './css/tokens.css', './css/base.css', './css/components.css', './css/skin.css', './css/shell.css', './css/print.css',
-  './fonts/dm-sans.woff2', './fonts/dm-mono-400.woff2', './fonts/dm-mono-500.woff2', './fonts/instrument-serif.woff2', './fonts/instrument-serif-italic.woff2', './js/main.js'];
+const CACHE = 'eklavya-shell-v7';
+// Only files that exist in the built app. The hashed files under /build/ are added as they are used.
+const SHELL = ['./', './config.js', './js/wake.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -19,6 +18,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Built files carry a content hash in their name, so a cached copy is never stale: serve it at once, with no network wait.
+  if (url.pathname.startsWith('/build/')) {
+    event.respondWith(caches.match(event.request).then((hit) => hit ?? fetch(event.request).then((response) => {
+      if (response.ok) { const copy = response.clone(); caches.open(CACHE).then((cache) => cache.put(event.request, copy)); }
+      return response;
+    })));
+    return;
+  }
   event.respondWith(fetch(event.request)
     .then((response) => {
       if (response.ok) {
@@ -27,7 +34,7 @@ self.addEventListener('fetch', (event) => {
       }
       return response;
     })
-    .catch(() => caches.match(event.request).then((hit) => hit ?? caches.match('./index.html'))));
+    .catch(() => caches.match(event.request).then((hit) => hit ?? caches.match('./'))));
 });
 
 // Daily study reminders (web push). Works in the browser and in the installed / Play Store app.

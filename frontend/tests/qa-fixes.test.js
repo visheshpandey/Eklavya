@@ -11,8 +11,7 @@ import { createNotesController } from '../js/controllers/notes-controller.js';
 import { createFeedbackHold } from '../js/lib/feedback-hold.js';
 import { loadLanguage, saveLanguage, LANGUAGE_KEY } from '../js/lib/language.js';
 import { HINDI_KEYS, KEYS, t } from '../js/lib/strings.js';
-import { currentStep, ORDER } from '../js/components/stepper.js';
-import { MAX_LABELLED, mapGeometry } from '../js/components/concept-map.js';
+import { currentStep, ORDER } from '../js/lib/stepper.js';
 
 const run = (...acts) => acts.reduce((state, action) => reducer(state, action), initialState);
 
@@ -195,20 +194,6 @@ test('the notes library has Hindi text for every label, including the empty stat
   assert.equal(t('lib.noneTitle', 'hindi'), 'अभी कोई नोट्स नहीं');
   assert.equal(t('lib.topics', 'hindi', { n: 5 }), '5 टॉपिक');
   assert.equal(t('lib.confirm', 'english', { name: 'ml_notes.txt' }), 'Remove "ml_notes.txt" and your progress on its topics?');
-});
-
-// ------------------------------------------------------------------ #21 concept map with many topics
-test('the concept map keeps names for up to 30 topics, on a bigger ring with smaller circles', () => {
-  assert.equal(MAX_LABELLED, 30);
-  const small = mapGeometry(8), many = mapGeometry(25);
-  assert.ok(!small.radial && many.radial && many.size > small.size);
-  assert.ok(many.labelled && many.nodeRadius >= 11 && many.nodeRadius < small.nodeRadius);
-  assert.equal(mapGeometry(31).labelled, false);   // beyond that the names live in the tip and the list
-  // neighbouring circles never touch: the gap along the ring is wider than two circles, at every size up to the limit
-  for (let n = 3; n <= 40; n++) {
-    const g = mapGeometry(n), gap = 2 * g.ringRadius * Math.sin(Math.PI / n);
-    assert.ok(gap > 2 * g.nodeRadius, `${n} topics: circles overlap`);
-  }
 });
 
 import { feedbackMs, WRONG_MS, RIGHT_MS } from '../js/lib/feedback-timing.js';

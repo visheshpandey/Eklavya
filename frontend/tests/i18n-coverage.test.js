@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { HINDI_KEYS, KEYS, t } from '../js/lib/strings.js';
 import { buildRoute, routeProgress } from '../js/lib/route.js';
-import { streakNote } from '../js/components/rail.js';
+import { streakNote } from '../js/lib/streak.js';
 import { matchLabel } from '../js/lib/match-label.js';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const pageKeys = [...html.matchAll(/data-i18n(?:-placeholder|-label)?="([^"]+)"/g)].map((m) => m[1]);
+const list = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(new URL(`${e.name}/`, dir)) : [new URL(e.name, dir)]));
+const source = list(new URL('../src/', import.meta.url)).map((file) => readFileSync(file, 'utf8')).join('\n');
+const pageKeys = [...new Set([...source.matchAll(/\bt\(\s*'([\w.]+)'/g), ...source.matchAll(/(?:label|phone): '([\w]+\.[\w.]+)'/g)].map((m) => m[1]))];
 
-test('every label in index.html has English and Hindi text', () => {
+test('every label the screens ask for has English and Hindi text', () => {
   assert.ok(pageKeys.length > 100, `only ${pageKeys.length} labels are translated`);
   assert.deepEqual(pageKeys.filter((key) => !KEYS.includes(key)), []);
   assert.deepEqual(pageKeys.filter((key) => !HINDI_KEYS.includes(key)), []);

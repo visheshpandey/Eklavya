@@ -1,11 +1,6 @@
 // Entry for the motion layer. It is loaded after the app is on screen and does nothing for "reduce motion"; if a library fails to load the
 // app simply stays as it was (every effect is an addition, none is needed to use the page).
-import { afterLoad, guardPerformance, hasWebGL, idle, isLite, loadScript, reducedMotion, whenVisible } from './env.js';
-
-export function startMotion(deps) {
-  if (reducedMotion() || isLite()) return;
-  idle(() => import('./motion.js').then((module) => module.initMotion(deps)).catch((error) => console.warn('motion layer not started', error)));
-}
+import { afterLoad, guardPerformance, hasWebGL, isLite, loadScript, reducedMotion, whenVisible } from './env.js';
 
 /**
  * The 3D book on Today. Built when the desk comes into view, paused when it leaves and freed after a minute away, rebuilt when it

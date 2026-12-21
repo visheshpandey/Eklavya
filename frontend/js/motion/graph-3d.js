@@ -31,7 +31,7 @@ export async function createGraph(host, initialMap, { onPick }) {
     .showNavInfo(false)
     .nodeLabel(() => '')
     .nodeThreeObjectExtend(false)
-    .linkColor(() => 'rgba(41,72,62,0.38)')
+    .linkColor(() => 'rgba(43,92,136,0.38)')
     .linkOpacity(0.7)
     .linkWidth((link) => 0.25 + link.weight * 0.35)
     .cooldownTime(4500)
@@ -50,7 +50,7 @@ export async function createGraph(host, initialMap, { onPick }) {
     });
   graph.renderer().setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.5));
   graph.renderer().debug.checkShaderErrors = false;
-  graph.scene().add(new THREE.HemisphereLight(0xfffaf0, 0x29483e, 0.9));
+  graph.scene().add(new THREE.HemisphereLight(0xfffaf0, 0x2b5c88, 0.9));
   graph.camera().fov = 48; graph.camera().updateProjectionMatrix();
 
   const controls = graph.controls();

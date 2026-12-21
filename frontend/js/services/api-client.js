@@ -24,7 +24,7 @@ let guestRetryMs = 1500;
 /** (for tests) how long to wait between the 3 tries of creating a guest */
 export const setGuestRetryMs = (ms) => { guestRetryMs = ms; };
 let rateLimited = () => {};
-/** Called with {message, waitSeconds} when the server says the student is going too fast (429 rate_limited): main.js shows a toast. */
+/** Called with {message, waitSeconds} when the server says the student is going too fast (429 rate_limited): core.js shows a toast. */
 export const onRateLimited = (handler) => { rateLimited = handler; };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
@@ -140,9 +140,6 @@ export const backend = {
   savePlan: (examDate, minutesPerDay, userId) => request('/api/plan', { method: 'PUT', json: { user_id: userId, exam_date: examDate, minutes_per_day: minutesPerDay } }),
   clearPlan: (userId) => request(`/api/plan?user_id=${userId}`, { method: 'DELETE' }),
   conceptMap: (userId) => request(`/api/concept-map?user_id=${userId}`),
-  demoCircle: () => request('/api/demo/circle'),
-  sendFeedback: (answers) => request('/api/feedback', { method: 'POST', json: answers }),
-  feedbackSummary: () => request('/api/feedback/summary'),
   behindTheScenes: () => request('/api/behind-the-scenes'),
   masteryHistory: (userId) => request(`/api/mastery-history?user_id=${userId}`),
   flashcards: (topicId, userId) => request(`/api/flashcards?user_id=${userId}${topicId ? `&topic_id=${topicId}` : ''}`),
