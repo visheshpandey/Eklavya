@@ -24,7 +24,8 @@ def build_plan(topics, today: date, exam_date: date, minutes_per_day: int = 30):
     """``topics``: [{topic_id, topic_name, mastery}]. Returns {days_left, days: [{date, items: [...]}]}.
 
     Items: {topic_id, topic, kind: learn | test | revise, minutes}. A day never holds more than ``minutes_per_day`` of
-    work; ``unscheduled`` counts sessions that did not fit. Raises ValueError for an exam date that is not after today.
+    work; ``unscheduled`` counts sessions that did not fit, and ``left_out`` names the topics that got no session at all (the
+    strongest go first, because the weakest are planned first). Raises ValueError for an exam date that is not after today.
     """
     days_left = (exam_date - today).days
     if days_left < 1:
@@ -60,5 +61,9 @@ def build_plan(topics, today: date, exam_date: date, minutes_per_day: int = 30):
         weakest = sorted(topics, key=lambda t: t["mastery"])[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]   # fits the budget
         load[dates[-1]] = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "kind": "revise", "minutes": FINAL_REVIEW_MINUTES}
                            for t in weakest]
-    return {"days_left": days_left, "unscheduled": unscheduled,
+    planned = {item["topic_id"] for items in load.values() for item in items}
+    left_out = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"]}
+                for t in sorted(topics, key=lambda t: t["mastery"]) if t["topic_id"] not in planned]
+    return {"days_left": days_left, "unscheduled": unscheduled, "topics_total": len(topics), "topics_covered": len(topics) - len(left_out),
+            "left_out": left_out,
             "days": [{"date": d.isoformat(), "items": sorted(load[d], key=lambda i: i["kind"] != "learn")} for d in dates]}

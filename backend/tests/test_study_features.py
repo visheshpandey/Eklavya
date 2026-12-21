@@ -497,6 +497,18 @@ def test_a_crowded_exam_plan_never_exceeds_the_daily_minutes():
     assert plan["unscheduled"] > 0 and all(i["topic_id"] < 12 for d in plan["days"] for i in d["items"])
 
 
+def test_the_plan_says_which_topics_did_not_fit():
+    topics = [{"topic_id": i, "topic_name": f"T{i}", "mastery": 20 + i} for i in range(40)]
+    plan = build_plan(topics, TODAY, TODAY + timedelta(days=3), minutes_per_day=60)
+    planned = {i["topic_id"] for d in plan["days"] for i in d["items"]}
+    assert plan["topics_total"] == 40 and plan["topics_covered"] == len(planned) < 40
+    assert {t["topic_id"] for t in plan["left_out"]} == set(range(40)) - planned
+    assert [t["topic_id"] for t in plan["left_out"]] == sorted(t["topic_id"] for t in plan["left_out"])   # strongest are the ones left out
+    assert min(t["topic_id"] for t in plan["left_out"]) > max(planned)
+    easy = build_plan(topics[:2], TODAY, TODAY + timedelta(days=14), minutes_per_day=60)
+    assert easy["left_out"] == [] and easy["topics_covered"] == easy["topics_total"] == 2
+
+
 def test_every_persona_keeps_one_language_and_never_assumes_gender():
     from app.ai.live import build_system_prompt
     topics = [{"id": 1, "topic_name": "Precision", "document_id": 1}]

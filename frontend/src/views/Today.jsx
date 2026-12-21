@@ -224,6 +224,7 @@ function Planner() {
   const date = draft?.date ?? plan?.exam_date ?? '';
   const minutes = draft?.minutes ?? plan?.minutes_per_day ?? 30;
   const days = plan?.plan?.days ?? [];
+  const leftOut = plan?.plan?.left_out ?? [];   // topics that do not fit the days and minutes: said out loud, not dropped silently
   const note = replanNote(plan);
   const save = async (event) => {
     event.preventDefault();
@@ -246,6 +247,12 @@ function Planner() {
         </div>
       </form>
       {note && <p className="replan-note" role="status"><span className="mono">Plan updated</span>{note}</p>}
+      {leftOut.length > 0 && (
+        <p className="hint left-out" role="status">
+          {t('planner.leftOut', { covered: plan.plan.topics_covered, total: plan.plan.topics_total })}
+          {` ${leftOut.slice(0, 6).map((topic) => topic.topic).join(', ')}${leftOut.length > 6 ? ` ${t('planner.more', { n: leftOut.length - 6 })}` : ''}`}
+        </p>
+      )}
       {days.length > 0 ? (
         <>
           <p className="hint planner-agent">{agentLine(language)}</p>
