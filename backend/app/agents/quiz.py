@@ -12,7 +12,8 @@ from app.ai.gemini import extract_list, llm_json
 from app.domain import retrieval
 from app.domain.quizmix import mix_question
 from app.domain.misconceptions import LABELS
-from app.errors import AppError, LLMError, NotFoundError
+from app.errors import AppError, LLMError
+from app.services import access
 
 log = logging.getLogger(__name__)
 
@@ -95,9 +96,7 @@ def warm_up(topic_id: int, count: int = 3) -> None:
 
 def generate(user_id: int, topic_id: int, count: int = 5, difficulty: str = "Medium"):
     """POST /api/quiz/generate: stored questions first, LLM top-up if fewer than `count`."""
-    topic = db.one("SELECT topic_name FROM topics WHERE id = ?", (topic_id,))
-    if not topic:
-        raise NotFoundError("Unknown topic_id")
+    topic = access.own_topic(user_id, topic_id)   # only the student's own topics: questions are made from their notes
     rows = db.query("SELECT * FROM quiz_questions WHERE topic_id = ? ORDER BY id", (topic_id,))
     topped_up = False
     if len(rows) < count:
@@ -121,7 +120,7 @@ def next_question(user_id: int, topic_id: int = None, exclude=None):
         if not w:
             return None
         topic_id = w["topic_id"]
-    topic = db.one("SELECT topic_name FROM topics WHERE id = ?", (topic_id,))
+    topic = access.find_topic(user_id, topic_id)
     if not topic:
         return None
 

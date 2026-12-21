@@ -7,6 +7,7 @@ from app.agents.logger import log_agent
 from app.ai.gemini import extract_list, llm_json
 from app.domain import retrieval
 from app.errors import LLMError, NotFoundError
+from app.services import access
 
 SYSTEM = "You write short, exam-useful flashcards from study notes. Respond with valid JSON only."
 CARDS_PER_TOPIC = 6
@@ -20,9 +21,7 @@ def _clean(text) -> str:
 
 def generate(user_id: int, topic_id: int):
     """Replace the topic's note cards with fresh ones; add a card per mistake. Returns the topic's cards."""
-    topic = db.one("SELECT id, document_id, topic_name FROM topics WHERE id = ?", (topic_id,))
-    if not topic:
-        raise NotFoundError("Unknown topic")
+    topic = access.own_topic(user_id, topic_id)   # cards are made from the notes: only the student's own
     passages = retrieval.retrieve(topic["document_id"], topic["topic_name"], k=4)
     context = "\n\n".join(p["text"] for p in passages)
     if not context:

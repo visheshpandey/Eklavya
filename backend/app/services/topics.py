@@ -1,15 +1,13 @@
 """What the student sees when they pick a topic: its notes, mastery and open mistakes."""
 from app import db
 from app.domain import retrieval
-from app.errors import NotFoundError
+from app.services import access
 
 RELATED_MIN_SHARE = 0.4   # a closest passage must score at least this share of the best one
 
 
 def topic_detail(topic_id: int, user_id: int) -> dict:
-    topic = db.one("SELECT id, topic_name, document_id FROM topics WHERE id = ?", (topic_id,))
-    if not topic:
-        raise NotFoundError("Unknown topic")
+    topic = access.own_topic(user_id, topic_id)   # somebody else's topic number is "not found", never their notes
     mastery = db.one("SELECT mastery_score FROM learner_mastery WHERE user_id = ? AND topic_id = ?", (user_id, topic_id))
     notes = db.query("SELECT heading, text FROM chunks WHERE topic_id = ? ORDER BY id", (topic_id,))
     related = not notes

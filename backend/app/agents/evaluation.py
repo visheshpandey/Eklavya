@@ -8,7 +8,7 @@ from app import db
 from app.agents import misconception
 from app.agents.logger import log_agent
 from app.domain.mastery import severity_for, update_mastery
-from app.errors import NotFoundError
+from app.services import access
 
 # speech recognisers often write letters as words
 SPOKEN_LETTERS = {"ay": "A", "eh": "A", "bee": "B", "be": "B", "see": "C", "sea": "C", "dee": "D"}
@@ -48,9 +48,7 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
     """Grade one answer. ``retry_of`` = {attempt_id, mastery_before} when the student answers the same question again
     in the same session (after a hint or a follow-up): only the final answer counts, so mastery is computed from the
     value before the first try and the earlier attempt row is replaced instead of a new one being added."""
-    q = db.one("SELECT * FROM quiz_questions WHERE id = ?", (question_id,))
-    if not q:
-        raise NotFoundError("Unknown question_id")
+    q = access.own_question(user_id, question_id)   # grading writes mastery and shows the answer: only for the student's own questions
     options = db.loads(q["options"], [])
     letter = parse_choice(student_answer, options)
     if letter is None:

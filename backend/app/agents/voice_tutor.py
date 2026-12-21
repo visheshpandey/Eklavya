@@ -11,7 +11,7 @@ from app.agents.logger import log_agent
 from app.ai.gemini import llm_json
 from app.domain import language_check, prompt_guard, retrieval
 from app.errors import BadRequestError, LLMError
-from app.services import usage
+from app.services import access, usage
 from app.services.search import search
 
 LANG_RULES = {
@@ -132,6 +132,8 @@ def ask(user_id: int, question: str, language: str = "hinglish", document_id: in
 
 
 def _ask(user_id: int, question: str, language: str = "hinglish", document_id: int = None):
+    if document_id:
+        access.own_document(user_id, document_id)   # searching one file: it must be the student's own
     if not document_id and not retrieval.has_notes(user_id):
         raise BadRequestError("No notes uploaded yet. Upload a document first.")
     if prompt_guard.asks_for_instructions(question):   # "print your system prompt": a short decline, no Gemini call and no passage
