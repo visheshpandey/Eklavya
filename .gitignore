@@ -20,3 +20,5 @@ backend/lib/
 Thumbs.db
 
 backend/data/*.db
+# the key that signs logins: made on first start, never committed (production sets AUTH_SECRET instead)
+backend/data/.auth_secret
