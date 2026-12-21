@@ -20,7 +20,12 @@ MAX_WINDOWS = 5   # a very long file: topics come from its first five 60k-charac
 WINDOW_WORKERS = 3
 
 
-def _llm_topics(text: str, limit: int = MAX_TOPICS):
+SLIDES_NOTE = ("\nThese notes are slides, one after another, and each slide's title comes first. A topic is an idea the slides teach: usually a "
+               "slide title, or several slides on one idea. Do NOT make a topic out of each bullet line, and ignore the rule about "
+               "listing every short item.\n")
+
+
+def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False):
     prompt = (
         f'Return JSON {{"topics": ["Topic 1", "Topic 2"]}}: 1-{limit} study topics (1-6 words each) covering the notes '
         "below, in the order they appear. If the notes contain several subjects or courses, start each topic with a short "
@@ -28,7 +33,7 @@ def _llm_topics(text: str, limit: int = MAX_TOPICS):
         "reference books, marks, credits or exam rules.\n"
         "If the text is a syllabus or a list of topics (short items, few full sentences), keep EVERY listed topic as its own "
         "topic, even a single word such as \"Paging\" or \"Deadlock\": do not merge items, drop them or summarise them into "
-        "broader groups. Keep the student's own wording.\n\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
+        "broader groups. Keep the student's own wording.\n" + (SLIDES_NOTE if slides else "") + "\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
     )
     data = llm_json(SYSTEM, prompt, temperature=0.2, timeout_ms=settings.gemini_long_timeout_ms)
     names = [str(t).strip() for t in extract_list(data, "topics") if str(t).strip()]
@@ -53,7 +58,7 @@ def _windows(text: str, pages):
     return windows or [(text, None)]
 
 
-def _topics_of_file(text: str, pages):
+def _topics_of_file(text: str, pages, slides: bool = False):
     """Topic names from the whole file, a part at a time. Returns (names, notice or None)."""
     windows = _windows(text, pages)
     notice = None
@@ -63,12 +68,12 @@ def _topics_of_file(text: str, pages):
                   else "This file is very long, so the topics come from its first part. The rest is still searchable.")
         windows = windows[:MAX_WINDOWS]
     if len(windows) == 1:
-        return _llm_topics(windows[0][0]), notice
+        return _llm_topics(windows[0][0], slides=slides), notice
     limit = max(10, MAX_TOPICS // len(windows))
 
     def one(window):
         try:
-            return _llm_topics(window[0], limit)
+            return _llm_topics(window[0], limit, slides)
         except LLMError as exc:
             return exc
     with ThreadPoolExecutor(WINDOW_WORKERS) as pool:
@@ -173,7 +178,7 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
     # Topics come from Gemini. use_llm=False is only for the seeded demo document, whose topics are
     # its own section titles (explicit seed data, not a fallback).
     if use_llm:
-        names, cut = _topics_of_file(text, pages)
+        names, cut = _topics_of_file(text, pages, slides=file_name.lower().endswith(".pptx"))
         notices += [cut] if cut else []
     else:
         names = _heading_topics(chunks)

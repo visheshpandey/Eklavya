@@ -221,3 +221,11 @@ def test_topics_come_from_every_part_of_a_long_file_and_a_huge_one_says_it_was_c
     huge = "\n\n".join([paragraph] * 400)                                                # about 400k characters: more than five windows
     result = client.post("/api/upload-document", data={"text": huge}, headers=headers).json()
     assert len(topics) == 5 and any("very long" in note for note in result["notices"])
+
+
+def test_slides_are_not_turned_into_one_topic_per_bullet(student, topics):
+    headers, _ = student
+    upload(headers, "deck.pptx", make_pptx())
+    upload(headers, "notes.md", b"# Indexing\n\nA B-tree keeps keys sorted for fast search in a database.")
+    assert "Do NOT make a topic out of each bullet line" in topics[0]       # the deck is told it is slides
+    assert "Do NOT make a topic out of each bullet line" not in topics[1]   # other files are not
