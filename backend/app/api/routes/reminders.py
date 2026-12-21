@@ -43,4 +43,6 @@ async def send_test(user_id: int = auth.CurrentUser):
 async def run(x_cron_secret: str = Header(default="")):
     if not settings.cron_secret or not hmac.compare_digest(x_cron_secret, settings.cron_secret):
         raise UnauthorizedError("Wrong scheduler secret.")
+    if not settings.reminders_on:
+        return {"skipped": "Reminders are switched off (REMINDERS_ON)."}
     return await run_in_threadpool(reminders.run_all)

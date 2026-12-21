@@ -228,6 +228,9 @@ def test_daily_run_needs_the_secret_and_reminds_each_student_once(monkeypatch):
     assert client.post("/api/reminders/run", headers={"X-Cron-Secret": "anything"}).status_code == 401   # no secret configured
     with_settings(monkeypatch, reminders_route, cron_secret="s3cret")
     assert client.post("/api/reminders/run", headers={"X-Cron-Secret": "wrong"}).status_code == 401
+    off = client.post("/api/reminders/run", headers={"X-Cron-Secret": "s3cret"}).json()   # REMINDERS_ON is not set: nothing is sent
+    assert "switched off" in off["skipped"] and not pushed
+    with_settings(monkeypatch, reminders_route, cron_secret="s3cret", reminders_on=True)
     first = client.post("/api/reminders/run", headers={"X-Cron-Secret": "s3cret"}).json()
     second = client.post("/api/reminders/run", headers={"X-Cron-Secret": "s3cret"}).json()
     assert first["push"] >= 1 and ("https://push.example.com/daily", "Time for today's study") in pushed

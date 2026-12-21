@@ -34,7 +34,8 @@ def get_settings(user_id: int) -> dict:
     row = _account(user_id)
     devices = db.one("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?", (user_id,))["n"]
     return {"push": bool(row["remind_push"]), "email": bool(row["remind_email"]), "devices": devices,
-            "push_available": push_enabled(), "email_available": mailer.enabled(), "push_key": settings.vapid_public_key or None}
+            "push_available": push_enabled(), "email_available": mailer.enabled(), "push_key": settings.vapid_public_key or None,
+            "enabled": settings.reminders_on}   # off: the app does not show the switches, because nothing would be sent
 
 
 def save_settings(user_id: int, push: bool | None, email: bool | None) -> dict:

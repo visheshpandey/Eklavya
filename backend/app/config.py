@@ -92,6 +92,7 @@ class Settings:
     vapid_private_key: str
     vapid_subject: str
     cron_secret: str            # protects POST /api/reminders/run (called once a day by a scheduler)
+    reminders_on: bool          # daily reminders are offered and sent only when this is true (off until a reliable scheduler calls /api/reminders/run)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -133,6 +134,7 @@ class Settings:
             vapid_private_key=_str("VAPID_PRIVATE_KEY"),
             vapid_subject=_str("VAPID_SUBJECT"),
             cron_secret=_str("CRON_SECRET"),
+            reminders_on=_bool("REMINDERS_ON", False),
         )
 
 

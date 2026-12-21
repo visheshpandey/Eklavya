@@ -56,7 +56,7 @@ export function AccountDialog({ onClose }) {
             <div><h2 id="account-title">{me.name || 'Your account'}</h2><p className="hint">{`${me.email}${me.google ? ' · Google' : ''}`}</p></div>
             <button className="icon-btn" type="button" aria-label="Close" onClick={() => dialog.current.close()}><Icon name="x" size={18} /></button>
           </div>
-          <section className="account-section" aria-labelledby="acc-rem">
+          {reminders?.enabled && <section className="account-section" aria-labelledby="acc-rem">
             <h3 id="acc-rem">Daily reminder</h3>
             {!reminders ? <p className="hint">Loading…</p> : (
               <div className="account-stack">
@@ -68,7 +68,7 @@ export function AccountDialog({ onClose }) {
                 {note('reminders')}
               </div>
             )}
-          </section>
+          </section>}
           <section className="account-section" aria-labelledby="acc-pw">
             <h3 id="acc-pw">Password</h3>
             <form className="account-stack" onSubmit={changePassword}>

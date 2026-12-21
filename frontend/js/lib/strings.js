@@ -43,6 +43,7 @@ const EN = {
   'planner.save': 'Make my plan', 'planner.clear': 'Remove exam date', 'planner.next': 'Next 7 days',
   'planner.all': 'Show the whole plan', 'planner.empty': 'Set your exam date and Eklavya plans every day until then.',
   'planner.rest': 'Free day',
+  'planner.leftOut': '{covered} of {total} topics fit in this plan. Add minutes a day or move the exam date. Not planned yet:', 'planner.more': 'and {n} more',
 
   'onb.title': 'Welcome to Eklavya', 'onb.step': 'Step {n} of 3',
   'onb.langTitle': 'Which language should Eklavya speak?', 'onb.langBody': 'You can change this any time in the top bar.',
@@ -53,6 +54,7 @@ const EN = {
 
   'study.viva': 'Viva practice', 'study.revise': 'Quick revision', 'study.style': 'How hard Eklavya pushes',
   'study.tough': 'Tough opponent', 'study.friendly': 'Friendly sparring partner',
+  'study.input': 'How do you want to study?', 'study.talk': 'Talk', 'study.type': 'Type', 'study.talkNext': 'Talking starts with your next lesson.',
 
   'viva.title': 'Viva', 'viva.question': 'Question {n} of {total}', 'viva.timeLeft': '{s}s to answer',
   'viva.timeUp': 'Time is up. Finish your thought.', 'viva.marks': 'Marks so far', 'viva.report': 'Viva report card',
@@ -122,6 +124,7 @@ const HI = {
   'planner.save': 'मेरी योजना बनाएँ', 'planner.clear': 'तारीख हटाएँ', 'planner.next': 'अगले 7 दिन',
   'planner.all': 'पूरी योजना देखें', 'planner.empty': 'परीक्षा की तारीख चुनें, एकलव्य तब तक हर दिन की योजना बनाएगा।',
   'planner.rest': 'खाली दिन',
+  'planner.leftOut': 'इस योजना में {total} में से {covered} टॉपिक आते हैं। रोज़ के मिनट बढ़ाएँ या परीक्षा की तारीख आगे करें। अभी योजना में नहीं:', 'planner.more': 'और {n}',
 
   'onb.title': 'एकलव्य में आपका स्वागत है', 'onb.step': 'चरण {n} / 3',
   'onb.langTitle': 'एकलव्य किस भाषा में बोले?', 'onb.langBody': 'इसे ऊपर कभी भी बदल सकते हैं।',
@@ -132,6 +135,7 @@ const HI = {
 
   'study.viva': 'वाइवा अभ्यास', 'study.revise': 'जल्दी दोहराएँ', 'study.style': 'एकलव्य कितना ज़ोर लगाए',
   'study.tough': 'कड़ा प्रतिद्वंद्वी', 'study.friendly': 'दोस्ताना साथी',
+  'study.input': 'आप कैसे पढ़ना चाहते हैं?', 'study.talk': 'बोलकर', 'study.type': 'लिखकर', 'study.talkNext': 'बोलकर पढ़ाई अगले पाठ से शुरू होगी।',
 
   'viva.title': 'वाइवा', 'viva.question': 'प्रश्न {n} / {total}', 'viva.timeLeft': 'जवाब के लिए {s} सेकंड',
   'viva.timeUp': 'समय पूरा। अपनी बात पूरी करें।', 'viva.marks': 'अब तक के अंक', 'viva.report': 'वाइवा रिपोर्ट कार्ड',
