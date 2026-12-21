@@ -1,0 +1,9 @@
+/* The privacy page (privacy.html): plain reading text on the app's own colours. */
+body.privacy { background: var(--bg); color: var(--ink); min-height: 100vh; }
+.pv { max-width: 680px; margin: 0 auto; padding: 24px 20px 64px; font-size: 17px; line-height: 1.65; }
+.pv h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(34px, 7vw, 48px); margin: 8px 0 4px; }
+.pv h2 { font-size: 20px; margin: 32px 0 8px; }
+.pv-lead { color: var(--ink-2); margin: 0 0 8px; }
+.pv ul { padding-left: 20px; display: grid; gap: 8px; }
+.pv a { color: var(--accent-text); }
+.pv-back { margin: 0; font-size: 15px; }

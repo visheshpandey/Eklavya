@@ -27,7 +27,7 @@ const keepPlainPaths = () => ({
   name: 'keep-plain-paths',
   apply: 'build',
   closeBundle() {
-    for (const page of ['index.html', 'admin.html', 'live.html']) {
+    for (const page of ['index.html', 'admin.html', 'live.html', 'privacy.html']) {
       const file = resolve('dist', page);
       if (!existsSync(file)) continue;
       writeFileSync(file, readFileSync(file, 'utf8')
@@ -55,6 +55,6 @@ export default defineConfig({
     target: 'es2022',
     assetsInlineLimit: 0,   // the print stylesheet must stay a file: the CSP does not allow data: styles
     chunkSizeWarningLimit: 700,
-    rollupOptions: { input: { index: resolve('index.html'), admin: resolve('admin.html'), live: resolve('live.html') } },
+    rollupOptions: { input: { index: resolve('index.html'), admin: resolve('admin.html'), live: resolve('live.html'), privacy: resolve('privacy.html') } },
   },
 });

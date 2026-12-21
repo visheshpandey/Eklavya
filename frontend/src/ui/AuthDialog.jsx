@@ -143,6 +143,7 @@ export function AuthDialog({ request, onClose, guest }) {
           <div className="auth-links">{links}</div>
           {!firstChoice && (mode === 'login' || mode === 'signup') && <div className="auth-or" aria-hidden="true"><span>or</span></div>}
           {!firstChoice && (mode === 'login' || mode === 'signup') && demo('btn btn-secondary')}
+          <p className="hint auth-privacy"><a href="/privacy.html" target="_blank" rel="noopener">How Eklavya treats your data</a></p>
         </div>
       )}
     </dialog>

@@ -84,7 +84,7 @@ export function AccountDialog({ onClose }) {
             <summary><span className="summary-text">Delete my account</span><Icon name="caret-down" size={16} /></summary>
             <div className="notes-body">
               <form className="account-stack" onSubmit={remove}>
-                <p className="hint">This erases your account, notes, progress, flashcards and reminders. It cannot be undone.</p>
+                <p className="hint">This erases your account, notes, progress, flashcards and reminders. It cannot be undone. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
                 <label className="auth-field" htmlFor="acc-delete"><span>{me.has_password ? 'Your password, to confirm' : `Type ${me.email} to confirm`}</span><input id="acc-delete" className="field" type={me.has_password ? 'password' : 'email'} autoComplete="off" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} /></label>
                 <button className="btn btn-danger" type="submit" disabled={Boolean(busy)}>{busy === 'delete' ? 'Deleting…' : 'Delete my account forever'}</button>
                 {note('delete')}
