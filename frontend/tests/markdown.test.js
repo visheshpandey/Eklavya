@@ -14,3 +14,8 @@ test('stripMarkdown removes heading, emphasis, list and code marks', () => {
 test('stripMarkdown leaves ordinary text, snake_case words and multiplication alone', () => {
   assert.equal(stripMarkdown('use file_name_here and 3*4 = 12'), 'use file_name_here and 3*4 = 12');
 });
+
+test('stripMarkdown reads out code fences and formulas without their marks', () => {
+  assert.equal(stripMarkdown('Try:\n```python\nprint(1)\n```'), 'Try:\nprint(1)\n');
+  assert.equal(stripMarkdown('so $$a^2 + b^2$$ and \\(x\\) and \\[y\\]'), 'so a^2 + b^2 and x and y');
+});

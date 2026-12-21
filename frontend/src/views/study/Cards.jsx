@@ -12,6 +12,7 @@ import { feedbackLimitMs, feedbackMs } from '../../../js/lib/feedback-timing.js'
 import { createAnswerGuard } from '../../../js/lib/answer-guard.js';
 import { boardFoldedFor } from '../../../js/lib/board.js';
 import { Icon } from '../../ui/Icon.jsx';
+import { Markdown } from '../../ui/Markdown.jsx';
 
 export function TopicHeader() {
   const id = useSelector(selectSelectedTopicId);
@@ -138,11 +139,11 @@ export function QuizCard() {
   return (
     <div id="quizcard" className="quiz">
       <div className="quiz-head"><h3 className="quiz-count">{question.number ? `Question ${question.number} of ${question.total}` : 'Quiz question'}</h3><span className="quiz-topic">{question.topic}</span></div>
-      <p className="q-text">{question.question}</p>
+      <div className="q-text"><Markdown className="md q-md" text={question.question} /></div>
       <div className="opts" role="group" aria-label="Answer options">
         {(question.options ?? []).map((option) => {
           const letter = option.trim().charAt(0);
-          return <button key={option} className={`opt${optionState(letter)}`} type="button" disabled={Boolean(result)} onClick={() => { if (!guard.current.allows(question)) return; setPicked(letter); session.answer(letter); }}>{option}</button>;
+          return <button key={option} className={`opt${optionState(letter)}`} type="button" disabled={Boolean(result)} onClick={() => { if (!guard.current.allows(question)) return; setPicked(letter); session.answer(letter); }}><Markdown as="span" inline text={option} /></button>;
         })}
       </div>
       <p className="hint">Say your answer out loud, or choose an option.</p>

@@ -10,6 +10,7 @@ import { CIRCUMFERENCE, ringColor } from '../../js/lib/ring.js';
 import { comesBack } from '../../js/lib/leitner.js';
 import { BOXES_HELP } from '../../js/lib/progress-text.js';
 import { Icon } from '../ui/Icon.jsx';
+import { Markdown } from '../ui/Markdown.jsx';
 import { useShelf, useSwipe } from '../motion.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -179,8 +180,8 @@ function Review({ onNeedNotes }) {
         <div className="fc-float"><div className="flip">
           <button className={`card3${s.flipped ? ' flipped' : ''}`} type="button" id="fcard" onClick={flip}
             aria-label={s.flipped ? 'Showing the answer. Flip back.' : 'Flip the card to see the answer'}>
-            <span className="face"><span className="mono">{card.source === 'mistake' ? 'From a mistake' : 'Question'}</span><span className={`q${long(card.front)}`}>{card.front}</span><span className="mono">Space or click to flip</span></span>
-            <span className="face back"><span className="mono">Answer</span><span className={`q${long(card.back)}`}>{card.back}</span><span className="mono">Rate it with 1, 2 or 3</span></span>
+            <span className="face"><span className="mono">{card.source === 'mistake' ? 'From a mistake' : 'Question'}</span><Markdown as="span" inline className={`q${long(card.front)}`} text={card.front} /><span className="mono">Space or click to flip</span></span>
+            <span className="face back"><span className="mono">Answer</span><Markdown as="span" inline className={`q${long(card.back)}`} text={card.back} /><span className="mono">Rate it with 1, 2 or 3</span></span>
           </button>
         </div></div>
       </div>

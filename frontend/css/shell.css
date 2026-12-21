@@ -573,10 +573,19 @@ html.wave-gsap .wave i { animation: none; }
 .md .md-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .md code, .md-passage code { font: 500 13px var(--font-mono); background: var(--sage); padding: 1px 5px; border-radius: 4px; }
 .md-passage strong { font-weight: 600; }
+.md.q-md { font-size: inherit; line-height: inherit; }
 .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 3px; font: italic 15px/1.15 var(--font-serif); }
 .frac .num { padding: 0 4px 2px; border-bottom: 1px solid var(--ink); }
 .frac .den { padding: 2px 4px 0; }
 .math { font-family: var(--font-serif); font-style: italic; }
+.math .katex, .md-math .katex { font-style: normal; }
+.md .md-code, .md-code { margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--sage); border: 1px solid var(--line); border-radius: 10px; font: 500 13px/1.55 var(--font-mono); white-space: pre; tab-size: 4; }
+.md-code code { background: none; padding: 0; font: inherit; }
+.md-table-wrap { overflow-x: auto; max-width: 100%; }
+.md-table { border-collapse: collapse; font-size: 14px; min-width: 60%; }
+.md-table th, .md-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.md-table th { background: var(--sage); font-weight: 600; }
+.md-math { overflow-x: auto; max-width: 100%; text-align: center; padding: 4px 0; font: 500 14px/1.5 var(--font-mono); }
 
 .sub.s-n { background: var(--paper-hi); border-color: var(--line-strong); }
 .kind-icon { display: inline-grid; place-items: center; color: var(--ink-3); margin-right: 2px; }

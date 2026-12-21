@@ -2,6 +2,7 @@
 // The server grades; the timer here only reminds and hands the paper in at zero.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, bus, home, notes } from '../../core.js';
+import { Markdown } from '../../ui/Markdown.jsx';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -62,8 +63,8 @@ function ExamDialog({ onClose, onDone }) {
         {stage === 'exam' && (
           <div className="exam-body">
             <p className="exam-clock-row"><span className="meta-chip">{q.topic}</span><span id="exam-clock" className={`exam-clock${left <= 60 ? ' is-low' : ''}`} role="timer">{clock(Math.max(0, left))}</span></p>
-            <p className="exam-q">{q.question}</p>
-            <div className="choices">{q.options.map((text) => { const letter = text.trim()[0]; return <button key={letter} className={`choice${answers[q.position] === letter ? ' is-picked' : ''}`} type="button" aria-pressed={answers[q.position] === letter} onClick={() => setAnswers({ ...answers, [q.position]: letter })}>{text}</button>; })}</div>
+            <div className="exam-q"><Markdown className="md q-md" text={q.question} /></div>
+            <div className="choices">{q.options.map((text) => { const letter = text.trim()[0]; return <button key={letter} className={`choice${answers[q.position] === letter ? ' is-picked' : ''}`} type="button" aria-pressed={answers[q.position] === letter} onClick={() => setAnswers({ ...answers, [q.position]: letter })}><Markdown as="span" inline text={text} /></button>; })}</div>
             <p className="auth-error" role="alert" hidden={!message}>{message}</p>
             <div className="exam-nav">
               <button className="btn btn-secondary" type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}>Back</button>
@@ -81,7 +82,7 @@ function ExamDialog({ onClose, onDone }) {
             <details className="doubt"><summary>Review every question</summary>
               {report.review.map((item) => (
                 <div key={item.position} className={`exam-review ${item.is_correct ? 'is-right' : 'is-wrong'}`}>
-                  <p className="exam-q">{`${item.position}. ${item.question}`}</p>
+                  <div className="exam-q"><Markdown className="md q-md" text={`${item.position}. ${item.question}`} /></div>
                   <p className="hint">{item.answer ? `You chose ${item.answer}. Correct: ${item.correct}.` : `Not answered. Correct: ${item.correct}.`}</p>
                   {item.explanation && <p className="hint">{item.explanation}</p>}
                 </div>
