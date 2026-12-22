@@ -863,6 +863,11 @@ A review from a student's point of view found that college exams are written, on
 papers, while the app only had multiple-choice tests, one exam date, and a tutor that forgets the student after every call. Five
 steps were chosen. Each is tested and released before the next one starts.
 
+**Status (2026-12-22):** steps 0 to 5 are built and live. Checked: backend and frontend tests (on SQLite), phone-size browser
+checks, and the main new calls on the live server. Not checked: a real voice call with its wrap-up and notes, and a real old paper
+file. Differences from the plan: written-paper patterns are three presets; the tab is still called Notes; moving a file into a
+subject does not merge topics with the same name.
+
 | Step | What | Main files |
 |---|---|---|
 | 0 | Commit and publish the React work; stop tracking the signing key | `.gitignore`, `backend/data/` |
