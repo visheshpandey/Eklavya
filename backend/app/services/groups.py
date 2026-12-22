@@ -184,7 +184,9 @@ def copy_notes(user_id: int, group_id: int, document_id: int) -> dict:
     new_doc = db.execute("INSERT INTO documents (user_id, file_name, processed_status, copied_from) VALUES (?, ?, ?, ?)",
                          (user_id, source["file_name"], source["processed_status"], document_id))
     topic_map = {}
-    for topic in db.query("SELECT * FROM topics WHERE document_id = ? ORDER BY id", (document_id,)):
+    # the file's own topics, and the topics of its subject that its notes are filed under (files in one subject share topics)
+    for topic in db.query("SELECT * FROM topics WHERE document_id = ? OR id IN (SELECT topic_id FROM chunks WHERE document_id = ?) ORDER BY id",
+                          (document_id, document_id)):
         topic_map[topic["id"]] = db.execute("INSERT INTO topics (document_id, topic_name, parent_topic_id) VALUES (?, ?, ?)",
                                             (new_doc, topic["topic_name"], None))
     for chunk in db.query("SELECT c.*, e.vector FROM chunks c LEFT JOIN chunk_embeddings e ON e.chunk_id = c.id "

@@ -12,6 +12,7 @@ from app import db
 from app.agents import evaluation, quiz
 from app.agents.logger import log_agent
 from app.errors import BadRequestError, LLMError, NotFoundError
+from app.services import subjects
 
 MAX_TOP_UPS = 3          # topics Gemini writes new questions for when an exam starts
 GRACE_SECONDS = 120   # a late submit (slow network, a sleeping phone) is still accepted for this long
@@ -26,13 +27,16 @@ def _public_item(row: dict, options: list) -> dict:
             "question": row["question"], "options": options}
 
 
-def start(user_id: int, count: int = 10, minutes: int = 15) -> dict:
+def start(user_id: int, count: int = 10, minutes: int = 15, subject_id: int | None = None) -> dict:
+    if subject_id is not None:
+        subjects.own(user_id, subject_id)
     topics = db.query(
         "SELECT t.id, t.topic_name, COALESCE(m.mastery_score, 50) AS mastery FROM topics t "
         "JOIN documents d ON d.id = t.document_id LEFT JOIN learner_mastery m ON m.topic_id = t.id AND m.user_id = d.user_id "
-        "WHERE d.user_id = ? ORDER BY mastery ASC, t.id", (user_id,))
+        "WHERE d.user_id = ?" + (" AND d.subject_id = ?" if subject_id is not None else "") + " ORDER BY mastery ASC, t.id",
+        (user_id, subject_id) if subject_id is not None else (user_id,))
     if not topics:
-        raise BadRequestError("Upload your notes first, then take a mock exam.")
+        raise BadRequestError("Add notes to this subject first, then take a mock exam." if subject_id is not None else "Upload your notes first, then take a mock exam.")
     topics = topics[:count]                       # more topics than questions: the weakest ones get a question each
     per_topic = math.ceil(count / len(topics))
     picked = []

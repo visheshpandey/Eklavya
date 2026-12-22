@@ -209,7 +209,7 @@ def ingest_document(user_id: int, file_name: str, text: str, use_llm: bool = Tru
     weak_name = titles.is_weak(file_name) and not url
     title = titles.best_title(file_name, text, metadata_title, _model_title(text) if (use_llm and weak_name and not titles.heading_title(text)) else None, name_first=bool(url))
     if subject_id is None:
-        subject_id = subjects.new_subject(user_id, title)   # a file with no subject named gets one of its own
+        subject_id = subjects.new_subject(user_id, subjects.subject_name_for(title))   # a file with no subject named gets one of its own
     doc_id = db.execute("INSERT INTO documents (user_id, file_name, source_kind, source_url, subject_id) VALUES (?, ?, ?, ?, ?)",
                         (user_id, title, titles.kind_for(file_name, url), titles.normalise_url(url) if url else None, subject_id))
     by_name = {t["topic_name"].strip().lower(): t["id"] for t in shared}

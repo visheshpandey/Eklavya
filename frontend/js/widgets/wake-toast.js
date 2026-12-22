@@ -8,8 +8,11 @@ import { MESSAGES } from '../lib/warmup.js';
 
 export function mountWakeToast({ root, warmup, schedule = (fn, ms) => setTimeout(fn, ms), cancel = (id) => clearTimeout(id), hideAfterMs = 2000 }) {
   let hideTimer = null;
+  const offline = () => globalThis.navigator?.onLine === false;
+  const onOnline = () => draw(warmup.state());
   function draw(state) {
     cancel(hideTimer); hideTimer = null;
+    if (offline() && state !== 'ready') { root.hidden = true; render(root); return; }   // no network: the server is not what is slow
     if (state === 'waking') {
       root.dataset.state = 'waking'; root.hidden = false;
       render(root, el('span', { class: 'wake-dot', 'aria-hidden': 'true' }), el('span', { text: MESSAGES.waking }));
@@ -32,5 +35,6 @@ export function mountWakeToast({ root, warmup, schedule = (fn, ms) => setTimeout
   const stopState = warmup.onChange((state) => { place(); draw(state); });
   place();
   draw(warmup.state());
-  return { stop() { stopState(); watcher?.disconnect(); } };
+  globalThis.addEventListener?.('online', onOnline);
+  return { stop() { stopState(); globalThis.removeEventListener?.('online', onOnline); watcher?.disconnect(); } };
 }

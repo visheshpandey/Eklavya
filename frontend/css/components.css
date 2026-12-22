@@ -549,3 +549,4 @@
 .cram-block small, .cram-time { font-size: var(--text-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .cram-sheet { border: 1px solid var(--line); border-radius: 12px; padding: var(--s-3); }
 .cram-sheet h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.ask-scope { display: grid; gap: var(--s-1); max-width: 24rem; margin-bottom: var(--s-2); font-size: var(--text-sm); }

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { backend, bus, home, notes } from '../../core.js';
 import { Markdown } from '../../ui/Markdown.jsx';
 import { Report, openWritten } from '../../ui/WrittenPractice.jsx';
-import { useT } from '../../hooks.js';
+import { useSelector, useT } from '../../hooks.js';
+import { selectDashboard } from '../../../js/state/selectors.js';
+import { groupSubjects } from '../../../js/lib/subjects.js';
 
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -20,6 +22,8 @@ function ExamDialog({ onClose, onDone }) {
   const [report, setReport] = useState(null);
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState(15);
+  const [subjectId, setSubjectId] = useState('');   // '' = every subject
+  const subjects = groupSubjects(useSelector(selectDashboard)?.mastery ?? []).filter((s) => s.subjectId);
 
   useEffect(() => { dialog.current.showModal(); }, []);
   useEffect(() => {
@@ -39,7 +43,7 @@ function ExamDialog({ onClose, onDone }) {
     event.preventDefault();
     setStage('busy'); setMessage('');
     try {
-      const made = await backend.startMockExam(count, minutes);
+      const made = await backend.startMockExam(count, minutes, subjectId ? Number(subjectId) : null);
       setExam(made); setAnswers({}); setIndex(0); setLeft(made.minutes * 60); setStage('exam');
     } catch (error) { setMessage(error.message); setStage('setup'); }
   };
@@ -57,6 +61,8 @@ function ExamDialog({ onClose, onDone }) {
           <form className="auth-form" onSubmit={start}>
             <label className="auth-field" htmlFor="exam-count"><span>Length</span><select id="exam-count" className="select" value={count} onChange={(e) => setCount(Number(e.target.value))}>{[5, 10, 15, 20].map((n) => <option key={n} value={n}>{`${n} questions`}</option>)}</select></label>
             <label className="auth-field" htmlFor="exam-time"><span>Time</span><select id="exam-time" className="select" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>{[5, 10, 15, 30, 45].map((n) => <option key={n} value={n}>{`${n} minutes`}</option>)}</select></label>
+            {subjects.length > 1 && <label className="auth-field" htmlFor="exam-subject"><span>{t('exam.subject')}</span><select id="exam-subject" className="select" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <option value="">{t('exam.allSubjects')}</option>{subjects.map((s) => <option key={s.id} value={s.subjectId}>{s.name}</option>)}</select></label>}
             <p className="hint">Questions come from all your notes, weakest topics first. Leave one blank and it counts as wrong.</p>
             <p className="auth-error" role="alert" hidden={!message}>{message}</p>
             <button className="btn btn-primary btn-lg" type="submit">Start the exam</button>

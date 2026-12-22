@@ -11,7 +11,7 @@ router = APIRouter()
 
 @router.post("/api/mock-exam/start")
 def start(req: MockExamStart, user_id: int = auth.CurrentUser, _: None = limited("generate")):
-    return mock_exam.start(user_id, req.count, req.minutes)
+    return mock_exam.start(user_id, req.count, req.minutes, req.subject_id)
 
 
 @router.post("/api/mock-exam/{exam_id}/submit")

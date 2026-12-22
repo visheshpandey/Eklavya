@@ -80,6 +80,11 @@ export function App() {
   }, []);
   useEffect(() => { if (location.hash.slice(1) !== view) history.replaceState(null, '', `#${view}`); window.scrollTo({ top: 0 }); }, [view]);
   useEffect(() => { if (dashboard) home.refresh(); }, [dashboard]);   // the dashboard (re)loaded: Today, plan and cards follow
+  useEffect(() => {   // the Cards and Today screens are fetched once the app is idle, so the service worker has them for a day with no network
+    const warm = () => { import('./views/Flashcards.jsx').catch(() => {}); import('./views/Today.jsx').catch(() => {}); };
+    const id = window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 8000 }) : setTimeout(warm, 5000);
+    return () => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
+  }, []);
 
   return (
     <div id="app" className="app" data-view={view} data-live={live ? 'on' : 'off'}>

@@ -38,6 +38,12 @@ def _is_iso(text) -> bool:
         return False
 
 
+def with_asked(user_id: int, topics: list) -> list:
+    """Each topic with ``asked``: in how many old papers it came (the planner puts those first)."""
+    asked = subjects.asked_counts(user_id)
+    return [{**t, "asked": asked.get(t["topic_id"], 0)} for t in topics]
+
+
 def exam_plan(user_id: int, topics, today: date, minutes: int, default_exam):
     """The plan for every subject's own exam date (the date on the account is the fallback for topics whose subject has none).
     Returns None when no subject has a date, so the single-date planner is used as before."""
@@ -57,7 +63,7 @@ def get_plan(user_id: int):
         _forget_unusable(user_id, user)
     minutes = (user or {}).get("daily_study_minutes") or 30
     default = date.fromisoformat(user["target_exam_date"]) if user and _is_iso(user["target_exam_date"]) else None
-    topics = plan_agent.planning_topics(user_id)   # mastery after forgetting: stale topics are planned as the weak ones they have become
+    topics = with_asked(user_id, plan_agent.planning_topics(user_id))   # mastery after forgetting: stale topics are planned as the weak ones they have become
     plan = None
     try:
         plan = exam_plan(user_id, topics, local_today(), minutes, default) if topics else None

@@ -12,6 +12,7 @@ class TutorAskRequest(BaseModel):
     language: str = "hinglish"  # english | hindi | hinglish
     subject: str | None = None
     document_id: int | None = None
+    subject_id: int | None = None   # ask about one subject only
 
 
 class QuizGenerateRequest(BaseModel):
@@ -131,6 +132,7 @@ class ReminderSettings(BaseModel):
 class MockExamStart(BaseModel):
     count: int = Field(default=10, ge=3, le=30)
     minutes: int = Field(default=15, ge=3, le=90)
+    subject_id: int | None = None   # a paper on one subject only
 
 
 class MockExamSubmit(BaseModel):

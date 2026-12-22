@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { byHour, offsetClock, parseHours } from '../js/lib/cram-view.js';
-import { clearOffline, flushRatings, isOfflineError, pendingRatings, queueRating, saveCards, savedCards, saveSheets, savedSheets } from '../js/lib/offline.js';
+import { clearOffline, dropCard, flushRatings, isOfflineError, pendingRatings, queueRating, saveCards, saveDeck, savedCards, savedDeck, saveSheets, savedSheets } from '../js/lib/offline.js';
 
 const memory = () => { const data = new Map(); return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k), size: () => data.size }; };
 
@@ -65,4 +65,14 @@ test('offline: signing out clears everything kept for offline use', () => {
 test('offline: only a network failure counts as offline', () => {
   assert.equal(isOfflineError({ code: 'network' }), true);
   assert.equal(isOfflineError({ code: 'http' }), false);
+});
+
+test('offline: a card done for today leaves the saved copy but stays in the deck', () => {
+  const s = memory();
+  saveCards([{ id: 1 }, { id: 2 }], s); saveDeck([{ id: 1 }, { id: 2 }], s);
+  dropCard(1, s);
+  assert.deepEqual(savedCards(s), [{ id: 2 }]);
+  assert.equal(savedDeck(s).length, 2);
+  clearOffline(s);
+  assert.deepEqual(savedDeck(s), []);
 });

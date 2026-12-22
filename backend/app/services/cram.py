@@ -2,7 +2,7 @@
 from app import db
 from app.domain.cram import build_cram
 from app.errors import BadRequestError
-from app.services import plan_agent, subjects
+from app.services import mastery_log, plan_agent, subjects
 
 
 def cram_plan(user_id: int, hours: float, subject_id: int | None = None) -> dict:
@@ -13,7 +13,7 @@ def cram_plan(user_id: int, hours: float, subject_id: int | None = None) -> dict
     owner = {r["id"]: r["subject_id"] for r in db.query("SELECT t.id, d.subject_id FROM topics t JOIN documents d ON d.id = t.document_id WHERE d.user_id = ?", (user_id,))}
     asked = {r["topic_id"]: r["n"] for r in db.query("SELECT topic_id, COUNT(DISTINCT paper_id) AS n FROM written_questions WHERE user_id = ? AND source = 'paper' "
                                                        "AND topic_id IS NOT NULL GROUP BY topic_id", (user_id,))}
-    topics = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"], "started": t.get("started"), "asked": asked.get(t["topic_id"], 0),
+    topics = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"], "started": mastery_log.started(user_id, t["topic_id"]), "asked": asked.get(t["topic_id"], 0),
                "subject": (info.get(t["topic_id"]) or {}).get("subject")}
               for t in plan_agent.planning_topics(user_id) if subject_id is None or owner.get(t["topic_id"]) == subject_id]
     if not topics:

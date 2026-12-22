@@ -3,6 +3,7 @@
 
 const PREFIX = 'eklavya.offline.';
 const CARDS = `${PREFIX}cards`;
+const DECK = `${PREFIX}deck`;
 const SHEETS = `${PREFIX}sheets`;
 const QUEUE = `${PREFIX}ratings`;
 const MAX_QUEUE = 500;
@@ -22,6 +23,13 @@ export const isOfflineError = (err) => err?.code === 'network' || (typeof naviga
 
 export const saveCards = (cards, storage) => write(CARDS, { at: Date.now(), cards }, storage);
 export const savedCards = (storage) => read(CARDS, { cards: [] }, storage).cards;
+
+/** A card that is done for today leaves the saved copy, so reopening the app without internet does not ask it again. */
+export const dropCard = (cardId, storage) => write(CARDS, { at: Date.now(), cards: savedCards(storage).filter((c) => c.id !== cardId) }, storage);
+
+/** Every card (for the box counts and a practice round), next to the ones due today. */
+export const saveDeck = (cards, storage) => write(DECK, { at: Date.now(), cards }, storage);
+export const savedDeck = (storage) => read(DECK, { cards: [] }, storage).cards;
 
 export const saveSheets = (subjectId, data, storage) => write(SHEETS, { ...read(SHEETS, {}, storage), [subjectId]: { at: Date.now(), data } }, storage);
 export const savedSheets = (subjectId, storage) => read(SHEETS, {}, storage)[subjectId]?.data ?? null;
@@ -54,5 +62,5 @@ export async function flushRatings(send, storage) {
 export function clearOffline(storage) {
   const s = store(storage);
   if (!s) return;
-  for (const key of [CARDS, SHEETS, QUEUE]) { try { s.removeItem(key); } catch { /* nothing to remove */ } }
+  for (const key of [CARDS, DECK, SHEETS, QUEUE]) { try { s.removeItem(key); } catch { /* nothing to remove */ } }
 }

@@ -59,6 +59,9 @@ export default function Ask() {
   const input = useRef(null);
   const answers = useRef(null);
   const languageRef = useRef(language);
+  const [scope, setScope] = useState('');   // '' = all my notes, else one subject's id
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
   languageRef.current = language;
 
   const dictation = useMemo(() => createDictation({
@@ -80,7 +83,7 @@ export default function Ask() {
     busyRef.current = true; setBusy(true); setDraft(''); setError('');
     const entry = { question, pending: true };
     thread.unshift(entry); redraw();
-    try { Object.assign(entry, await backend.ask(question, languageRef.current), { pending: false }); }
+    try { Object.assign(entry, await backend.ask(question, languageRef.current, scopeRef.current ? Number(scopeRef.current) : null), { pending: false }); }
     catch (failure) { Object.assign(entry, { pending: false, error: failure.message }); }
     busyRef.current = false; setBusy(false); redraw();
     load(query);
@@ -127,6 +130,13 @@ export default function Ask() {
               <p>{t('ask.searches')}</p>
               <div className="chips">{examples.map(([label, text]) => <button key={label} type="button" onClick={() => run(text)}>{label}</button>)}</div>
             </div>
+            {subjects.filter((s) => s.subjectId).length > 1 && (
+              <label className="ask-scope"><span>{t('ask.scope')}</span>
+                <select className="field" value={scope} onChange={(e) => setScope(e.target.value)}>
+                  <option value="">{t('ask.scopeAll')}</option>
+                  {subjects.filter((s) => s.subjectId).map((s) => <option key={s.id} value={s.subjectId}>{s.name}</option>)}
+                </select>
+              </label>)}
             <form className="askbox" id="askForm" onSubmit={submit}>
               <textarea ref={input} id="ask-input" placeholder={t('ask.placeholder')} aria-label={t('ask.label')} aria-describedby="ask-count" disabled={busy} value={draft}
                 onChange={(e) => { setDraft(e.target.value); setError(''); }}

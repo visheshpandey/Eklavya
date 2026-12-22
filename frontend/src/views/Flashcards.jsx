@@ -54,6 +54,7 @@ function Summary({ summary, mock, boxes, onMistakes, onDone }) {
 
 function Review({ onNeedNotes }) {
   const due = useSelector(dueCount);
+  const counted = useSelector(selectToday);   // no Today data yet (offline): count the cards in hand instead of showing 0
   const [s, set] = useReducer((state, patch) => ({ ...state, ...(typeof patch === 'function' ? patch(state) : patch) }), {
     queue: [], flipped: false, mock: false, total: 0, loading: true, summary: null, session: blank(), boxes: [0, 0, 0, 0, 0, 0], live: '', combo: '',
   });
@@ -170,7 +171,7 @@ function Review({ onNeedNotes }) {
       <div className="fc-head">
         <span className="chip-static">{card.topic}</span>
         <span className="mono tnum">{`${pad(position)} / ${pad(s.session.size)}`}</span>
-        <span className="duepill" role="status"><b>{String(s.mock ? s.queue.length : due)}</b>{s.mock ? ' left in this round' : ' due today'}</span>
+        <span className="duepill" role="status"><b>{String(s.mock || !counted ? s.queue.length : due)}</b>{s.mock ? ' left in this round' : ' due today'}</span>
       </div>
       <div className="fc-progress" role="progressbar" aria-valuemin="0" aria-valuemax={s.session.size} aria-valuenow={s.session.done} aria-label="Session progress">
         <span style={{ width: `${Math.round((s.session.done / Math.max(1, s.session.size)) * 100)}%` }} />

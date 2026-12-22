@@ -48,7 +48,10 @@ function ensureGuest() {
 }
 const inBrowser = () => typeof window !== 'undefined' && typeof document !== 'undefined';
 
+const OFFLINE = 'You are offline. Connect to the internet and try again.';
+
 async function request(path, { method = 'GET', json, form } = {}) {
+  if (inBrowser() && globalThis.navigator?.onLine === false) throw new ApiError(OFFLINE, { code: 'network' });   // no network at all: say so now, the saved copy can stand in
   await warmup.settled();   // a sleeping server is woken first (at most about a minute), so nothing fails with a raw error while it starts
   await ensureGuest();
   if (inBrowser() && !authToken()) throw new ApiError(MESSAGES.slow, { code: 'network' });   // never send a call with no identity: it would be the shared demo's
@@ -129,14 +132,14 @@ export const backend = {
   setTopicUnit: (topicId, unitId) => request(`/api/topics/${topicId}/unit`, { method: 'PUT', json: { unit_id: unitId } }),
   moveDocument: (documentId, subjectId) => request(`/api/documents/${documentId}/subject`, { method: 'PUT', json: { subject_id: subjectId } }),
   saveProfile: (course, semester) => request('/api/profile', { method: 'PUT', json: { course, semester } }),
-  ask: (question, language) => request('/api/tutor/ask', { method: 'POST', json: { question, language } }),
+  ask: (question, language, subjectId) => request('/api/tutor/ask', { method: 'POST', json: { question, language, ...(subjectId ? { subject_id: subjectId } : {}) } }),
   /** Test questions without the voice call: stored ones first, topped up by Gemini. Text mode uses these. */
   quizGenerate: (topicId, count) => request('/api/quiz/generate', { method: 'POST', json: { topic_id: topicId, count } }),
   quizSubmit: (questionId, answer) => request('/api/quiz/submit', { method: 'POST', json: { question_id: questionId, student_answer: answer } }),
   doubts: (query = '') => request(`/api/doubts${query ? `?q=${encodeURIComponent(query)}` : ''}`),
   deleteDoubt: (id) => request(`/api/doubts/${id}`, { method: 'DELETE' }),
   clearDoubts: () => request('/api/doubts', { method: 'DELETE' }),
-  startMockExam: (count, minutes) => request('/api/mock-exam/start', { method: 'POST', json: { count, minutes } }),
+  startMockExam: (count, minutes, subjectId) => request('/api/mock-exam/start', { method: 'POST', json: { count, minutes, ...(subjectId ? { subject_id: subjectId } : {}) } }),
   submitMockExam: (examId, answers) => request(`/api/mock-exam/${examId}/submit`, { method: 'POST', json: { answers } }),
   mockExams: () => request('/api/mock-exams'),
   badges: () => request('/api/badges'),

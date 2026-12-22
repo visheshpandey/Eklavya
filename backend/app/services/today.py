@@ -7,7 +7,7 @@ from app.domain.revision import due_topics, interval_days
 from app.domain.streak import study_streak
 from app.services import goal, subjects
 from app.services.progress_data import active_days, local_date, local_today, topics_with_progress
-from app.services.study_plan import exam_plan, usable_exam
+from app.services.study_plan import exam_plan, usable_exam, with_asked
 
 REVISE_MINUTES = 5
 LEARN_MINUTES = 10
@@ -50,6 +50,7 @@ def _exam_plan_today(user_id: int, user: dict, topics, day):
         return None
     minutes = user.get("daily_study_minutes") or 30
     exam = usable_exam(user.get("target_exam_date"), day)
+    topics = with_asked(user_id, topics)
     try:
         plan = exam_plan(user_id, topics, day, minutes, exam)
         if plan is None:

@@ -172,3 +172,49 @@ def test_the_plan_endpoint_uses_the_subject_dates(student):
     assert plan["exam_date"] == soon and plan["plan"]["days_left"] == 7
     today = client.get("/api/today", headers=headers).json()
     assert today["exam_days_left"] == 7
+
+
+# ---- checks added after review
+
+def test_screens_loading_at_once_never_give_a_file_two_subjects(student):
+    from concurrent.futures import ThreadPoolExecutor
+    headers, uid = student
+    for name in ("old-a.pdf", "old-b.pdf", "old-c.pdf"):
+        db.execute("INSERT INTO documents (user_id, file_name) VALUES (?, ?)", (uid, name))   # files from before subjects existed
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: subjects.ensure(uid), range(4)))
+    names = sorted(r["name"] for r in db.query("SELECT name FROM subjects WHERE user_id = ?", (uid,)))
+    assert names == ["old-a", "old-b", "old-c"]   # one each, named without the file ending
+
+
+def test_moving_a_file_keeps_a_shared_topic_with_the_files_that_stay(student):
+    headers, uid = student
+    sid = upload(headers, "a.txt").json()["subject_id"]
+    upload(headers, "b.txt", sid)
+    first, second = [r["id"] for r in db.query("SELECT id FROM documents WHERE user_id = ? ORDER BY id", (uid,))]
+    other = client.post("/api/subjects", json={"name": "Elsewhere"}, headers=headers).json()["subjects"][-1]["id"]
+    assert client.put(f"/api/documents/{first}/subject", json={"subject_id": other}, headers=headers).status_code == 200
+    view = {s["name"]: s for s in client.get("/api/subjects", headers=headers).json()["subjects"]}
+    stayed = next(s for s in view.values() if s["id"] == sid)
+    moved = view["Elsewhere"]
+    assert stayed["topics_total"] >= 1 and moved["topics_total"] >= 1
+    # every note is filed under a topic of its own subject
+    for chunk in db.query("SELECT c.document_id, t.document_id AS owner FROM chunks c JOIN topics t ON t.id = c.topic_id WHERE c.document_id IN (?, ?)", (first, second)):
+        home = db.one("SELECT subject_id FROM documents WHERE id = ?", (chunk["document_id"],))["subject_id"]
+        assert db.one("SELECT subject_id FROM documents WHERE id = ?", (chunk["owner"],))["subject_id"] == home
+
+
+def test_ready_counts_topics_old_papers_ask_more():
+    from app.domain.planner import urgency
+    assert urgency({"mastery": 50, "asked": 2}) < urgency({"mastery": 45, "asked": 0})
+    assert urgency({"mastery": 50, "asked": 9}) == 20   # capped
+
+
+def test_ask_and_mock_exam_can_be_for_one_subject(student):
+    headers, uid = student
+    sid = upload(headers, "a.txt").json()["subject_id"]
+    other = {"Authorization": "Bearer " + client.post("/api/guest").json()["token"]}
+    assert client.post("/api/tutor/ask", json={"question": "What is normalization?", "subject_id": sid}, headers=other).status_code == 404
+    assert client.post("/api/mock-exam/start", json={"subject_id": sid}, headers=other).status_code == 404
+    empty = client.post("/api/subjects", json={"name": "Empty"}, headers=headers).json()["subjects"][-1]["id"]
+    assert client.post("/api/mock-exam/start", json={"subject_id": empty}, headers=headers).status_code == 400

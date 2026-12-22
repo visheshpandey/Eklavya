@@ -12,6 +12,13 @@ TARGET_MASTERY = 85        # aim for this before the exam
 GAIN_PER_SESSION = 12      # rough mastery gained by one focused session
 MAX_SESSIONS_PER_TOPIC = 4
 MAX_DAYS = 60
+ASKED_BONUS = 10           # each old paper that asked a topic plans it as if 10 points weaker...
+MAX_ASKED_BONUS = 30       # ...up to 30
+
+
+def urgency(topic: dict) -> float:
+    """Lower is planned first: weak topics, and topics old papers ask often (``asked`` = in how many papers)."""
+    return topic["mastery"] - min(MAX_ASKED_BONUS, ASKED_BONUS * topic.get("asked", 0))
 
 
 def sessions_needed(mastery: float) -> int:
@@ -38,7 +45,7 @@ def build_plan(topics, today: date, exam_date: date, minutes_per_day: int = 30):
     load = {d: [] for d in dates}
     unscheduled = 0
 
-    for t in sorted(topics, key=lambda t: t["mastery"]):
+    for t in sorted(topics, key=urgency):
         count = sessions_needed(t["mastery"])
         for n in range(count):
             target = min(len(working) - 1, round(n * len(working) / count))   # spread the sessions out
@@ -58,12 +65,12 @@ def build_plan(topics, today: date, exam_date: date, minutes_per_day: int = 30):
             load[day].append({"topic_id": t["topic_id"], "topic": t["topic_name"], "kind": kind, "minutes": SESSION_MINUTES})
 
     if final_review:
-        weakest = sorted(topics, key=lambda t: t["mastery"])[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]   # fits the budget
+        weakest = sorted(topics, key=urgency)[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]   # fits the budget
         load[dates[-1]] = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "kind": "revise", "minutes": FINAL_REVIEW_MINUTES}
                            for t in weakest]
     planned = {item["topic_id"] for items in load.values() for item in items}
     left_out = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"]}
-                for t in sorted(topics, key=lambda t: t["mastery"]) if t["topic_id"] not in planned]
+                for t in sorted(topics, key=urgency) if t["topic_id"] not in planned]
     return {"days_left": days_left, "unscheduled": unscheduled, "topics_total": len(topics), "topics_covered": len(topics) - len(left_out),
             "left_out": left_out,
             "days": [{"date": d.isoformat(), "items": sorted(load[d], key=lambda i: i["kind"] != "learn")} for d in dates]}
@@ -108,7 +115,7 @@ def build_multi_plan(topics, today: date, minutes_per_day: int = 30, default_exa
         last = min((exam - today).days, MAX_DAYS)               # study days before this exam
         final_review = last >= 3
         working = dates[: last - 1] if final_review else dates[:last]
-        for t in sorted(group, key=lambda t: t["mastery"]):
+        for t in sorted(group, key=urgency):
             count = sessions_needed(t["mastery"])
             for n in range(count):
                 target = min(len(working) - 1, round(n * len(working) / count))
@@ -121,14 +128,14 @@ def build_multi_plan(topics, today: date, minutes_per_day: int = 30, default_exa
                 place(day, item(t, kind, SESSION_MINUTES))
         if final_review:
             eve = dates[last - 1]
-            for t in sorted(group, key=lambda t: t["mastery"])[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]:
+            for t in sorted(group, key=urgency)[: max(1, minutes_per_day // FINAL_REVIEW_MINUTES)]:
                 if room(eve, FINAL_REVIEW_MINUTES):
                     place(eve, item(t, "revise", FINAL_REVIEW_MINUTES))
 
     planned = {i["topic_id"] for items in load.values() for i in items}
     every = [t for g in groups.values() for t in g]
     left_out = [{"topic_id": t["topic_id"], "topic": t["topic_name"], "mastery": t["mastery"], "subject": t.get("subject")}
-                for t in sorted(every, key=lambda t: t["mastery"]) if t["topic_id"] not in planned]
+                for t in sorted(every, key=urgency) if t["topic_id"] not in planned]
     return {"days_left": (nearest - today).days, "exam_date": nearest.isoformat(), "unscheduled": unscheduled,
             "topics_total": len(every), "topics_covered": len(every) - len(left_out), "left_out": left_out,
             "signature": ",".join(e.isoformat() for e in exams),
