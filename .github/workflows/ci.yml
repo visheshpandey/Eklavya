@@ -20,10 +20,17 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-      - run: python -m pytest -q -p no:cacheprovider
+      - name: pytest
+        shell: bash
         working-directory: backend
         env:
           GEMINI_API_KEY: ""
+        run: |
+          set +e
+          python -m pytest -q -p no:cacheprovider --tb=short | tee result.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then { grep -E "^(FAILED|ERROR) " result.txt | head -n 8; tail -n 1 result.txt; } | sed 's/^/::error::/'; fi
+          exit $code
 
   backend-postgres:
     name: Backend on Postgres (what production uses)
@@ -71,5 +78,5 @@ jobs:
           set +e
           npm test | tee result.txt
           code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then { grep -E "^(✖|  [A-Za-z]*Error)|Cannot find" result.txt | head -n 8; } | sed 's/^/::error::/'; fi
+          if [ "$code" -ne 0 ]; then { grep -E "^ *not ok|✖|Cannot find|ERR_|^# fail|^ +(actual|expected|error):" result.txt | head -n 8; } | sed 's/^/::error::/'; fi
           exit $code
