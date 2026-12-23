@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import db, lag_monitor
 from app.api import router as api_router
 from app.config import settings
-from app.errors import register_error_handlers
+from app.errors import crash_response, register_error_handlers
 from app.services import links, retitle, guests
 from app.services.progress_data import use_timezone
 
@@ -65,6 +65,15 @@ def create_app() -> FastAPI:
     docs = settings.enable_docs   # the interactive API docs only when asked for (ENABLE_DOCS=true), never by default in production
     app = FastAPI(title="Eklavya API", lifespan=lifespan, docs_url="/docs" if docs else None, redoc_url="/redoc" if docs else None,
                   openapi_url="/openapi.json" if docs else None)
+
+    @app.middleware("http")
+    async def crash_guard(request: Request, call_next):
+        """Added before CORS, so it runs inside it: a crash still gets the CORS headers, and the page can show the real error."""
+        try:
+            return await call_next(request)
+        except Exception as exc:  # noqa: BLE001 - the last stop for anything unexpected
+            return crash_response(exc)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),

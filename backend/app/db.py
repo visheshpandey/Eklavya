@@ -266,6 +266,9 @@ class _PgCursor:
     def fetchall(self):
         return self._cursor.fetchall() if self._cursor.description else []
 
+    def fetchone(self):
+        return self._cursor.fetchone() if self._cursor.description else None
+
     def __iter__(self):
         return iter(self.fetchall())
 

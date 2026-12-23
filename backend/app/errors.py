@@ -89,6 +89,11 @@ def _body(message: str, code: str, **extra) -> dict:
     return {"error": message, "code": code, **extra}
 
 
+def crash_response(exc: Exception) -> JSONResponse:
+    log.error("Unhandled error", exc_info=exc)
+    return JSONResponse(status_code=500, content=_body("Something went wrong on the server.", "internal_error"))
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):
@@ -108,5 +113,4 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _unexpected(_: Request, exc: Exception):
-        log.exception("Unhandled error")
-        return JSONResponse(status_code=500, content=_body("Something went wrong on the server.", "internal_error"))
+        return crash_response(exc)
