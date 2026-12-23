@@ -4,17 +4,21 @@ Questions come from the stored question bank (Gemini writes more only for topics
 graded by the evaluation agent, so a mock exam moves mastery and names misconceptions like any other test.
 Unanswered questions count as wrong but leave mastery alone.
 """
+import logging
 import math
 import random
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timezone
 
 from app import db
 from app.agents import evaluation, quiz
 from app.agents.logger import log_agent
-from app.errors import BadRequestError, LLMError, NotFoundError
+from app.errors import BadRequestError, NotFoundError
 from app.services import subjects
 
-MAX_TOP_UPS = 3          # topics Gemini writes new questions for when an exam starts
+MAX_TOP_UPS = 3          # topics Gemini writes new questions for when an exam starts (all at the same time)
+TOP_UP_SECONDS = 40      # an exam never waits longer than this for new questions: it starts with what is ready
+log = logging.getLogger(__name__)
 GRACE_SECONDS = 120   # a late submit (slow network, a sleeping phone) is still accepted for this long
 
 
@@ -27,6 +31,23 @@ def _public_item(row: dict, options: list) -> dict:
             "question": row["question"], "options": options}
 
 
+def _write_more(user_id: int, topics: list, short: dict) -> None:
+    """New questions for the topics that lack the most, written side by side. ``short`` = {topic_id: how many it lacks}."""
+    chosen = sorted((t for t in topics if short[t["id"]]), key=lambda t: -short[t["id"]])[:MAX_TOP_UPS]
+    if not chosen:
+        return
+    share = math.ceil(sum(short.values()) / len(chosen))   # the chosen topics also cover what the others lack
+    pool = ThreadPoolExecutor(len(chosen))
+    jobs = [pool.submit(quiz.top_up, user_id, t["id"], len(quiz.ranked(user_id, t["id"])[1]) + max(short[t["id"]], share)) for t in chosen]
+    done, late = wait(jobs, timeout=TOP_UP_SECONDS)
+    pool.shutdown(wait=False)   # a slow one finishes later and its questions are there for next time
+    for job in done:
+        if job.exception():
+            log.warning("Could not write mock exam questions: %s", job.exception())
+    if late:
+        log.warning("Mock exam started without waiting for %d slow topics", len(late))
+
+
 def start(user_id: int, count: int = 10, minutes: int = 15, subject_id: int | None = None) -> dict:
     if subject_id is not None:
         subjects.own(user_id, subject_id)
@@ -37,17 +58,16 @@ def start(user_id: int, count: int = 10, minutes: int = 15, subject_id: int | No
         (user_id, subject_id) if subject_id is not None else (user_id,))
     if not topics:
         raise BadRequestError("Add notes to this subject first, then take a mock exam." if subject_id is not None else "Upload your notes first, then take a mock exam.")
-    topics = topics[:count]                       # more topics than questions: the weakest ones get a question each
-    per_topic = math.ceil(count / len(topics))
-    picked = []
-    top_ups = 0
+    main = topics[:count]                         # more topics than questions: the weakest ones get a question each
+    per_topic = math.ceil(count / len(main))
+    _write_more(user_id, main, {t["id"]: max(0, per_topic - len(quiz.ranked(user_id, t["id"])[1])) for t in main})
+    picked, spare = [], []
     for topic in topics:
-        rows, unseen = quiz.ranked(user_id, topic["id"])
-        if len(unseen) < per_topic and top_ups < MAX_TOP_UPS:   # best effort, and only a few topics per exam so it starts quickly
-            top_ups += 1
-            if quiz.top_up(user_id, topic["id"], per_topic):
-                rows, unseen = quiz.ranked(user_id, topic["id"])
-        picked += [(topic, q) for q in rows[:per_topic]]   # questions this student has not met come first
+        rows = quiz.ranked(user_id, topic["id"])[0]   # questions this student has not met come first
+        first = per_topic if topic in main else 0
+        picked += [(topic, q) for q in rows[:first]]
+        spare += [(topic, q) for q in rows[first:]]
+    picked += spare[:max(0, count - len(picked))]   # a topic with too few is made up from the others
     if not picked:
         raise BadRequestError("Could not get questions for your topics right now. Try again in a minute.")
     random.shuffle(picked)
@@ -66,7 +86,7 @@ def start(user_id: int, count: int = 10, minutes: int = 15, subject_id: int | No
     log_agent(user_id, "mock_exam", f"Mock exam asked: {count} questions, {minutes} minutes",
               f"Picked {len(items)} questions across {len({i['topic'] for i in items})} topics, weakest first",
               "Started a timed paper", 0.8)
-    return {"exam_id": exam_id, "minutes": minutes, "total": len(items), "questions": items}
+    return {"exam_id": exam_id, "minutes": minutes, "total": len(items), "requested": count, "questions": items}
 
 
 def submit(user_id: int, exam_id: int, answers: dict) -> dict:
@@ -80,23 +100,28 @@ def submit(user_id: int, exam_id: int, answers: dict) -> dict:
     seconds = int((_now() - started).total_seconds())
     late = seconds > exam["minutes"] * 60 + GRACE_SECONDS
     chosen = {int(k): str(v).strip().upper()[:1] for k, v in (answers or {}).items() if str(v).strip()}
-    correct = 0
+    marked = []
     for item in db.query("SELECT * FROM mock_exam_items WHERE exam_id = ? ORDER BY position", (exam_id,)):
         letter = None if late else chosen.get(item["position"])
         if letter not in ("A", "B", "C", "D"):
             letter = None
-        is_correct = False
+        marked.append((item, letter, letter == item["correct"]))
+    correct = sum(right for _, _, right in marked)
+    # the paper is saved first, in one step: nothing that is slow or fails afterwards can lose it
+    with db.get_conn() as conn:
+        claimed = conn.execute("UPDATE mock_exams SET correct = ?, finished_at = CURRENT_TIMESTAMP, seconds = ? "
+                               "WHERE id = ? AND finished_at IS NULL", (correct, min(seconds, exam["minutes"] * 60), exam_id)).rowcount
+        if claimed:
+            for item, letter, right in marked:
+                conn.execute("UPDATE mock_exam_items SET answer = ?, is_correct = ? WHERE id = ?", (letter, int(right), item["id"]))
+    if not claimed:   # handed in twice at once: the first one counts
+        return report(user_id, exam_id)
+    for item, letter, _ in marked:   # then what the answers say about the student: mastery and mistakes
         if letter and db.one("SELECT id FROM quiz_questions WHERE id = ?", (item["question_id"],)):
             try:
-                is_correct = bool(evaluation.grade(user_id, item["question_id"], letter, confidence=0.6)["is_correct"])
-            except LLMError:   # naming the mistake needed Gemini and it failed: the mark still counts, mastery waits
-                is_correct = letter == item["correct"]
-        elif letter:           # the notes were removed after the exam started
-            is_correct = letter == item["correct"]
-        correct += is_correct
-        db.execute("UPDATE mock_exam_items SET answer = ?, is_correct = ? WHERE id = ?", (letter, int(is_correct), item["id"]))
-    db.execute("UPDATE mock_exams SET correct = ?, finished_at = CURRENT_TIMESTAMP, seconds = ? WHERE id = ?",
-               (correct, min(seconds, exam["minutes"] * 60), exam_id))
+                evaluation.grade(user_id, item["question_id"], letter, confidence=0.6)
+            except Exception:  # noqa: BLE001 - the mark is saved; this question just does not move mastery
+                log.warning("Mock exam %s: could not record question %s", exam_id, item["question_id"], exc_info=True)
     log_agent(user_id, "mock_exam", f"Mock exam handed in after {seconds // 60} min" + (" (too late, not graded)" if late else ""),
               f"Score {correct}/{exam['total']}", "Showed the score report", 0.8)
     return report(user_id, exam_id)

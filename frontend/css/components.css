@@ -521,6 +521,7 @@
 .wr-marks .btn[aria-pressed="true"] { background: var(--surface-3); border-color: var(--line-strong); }
 .wr-meta { display: flex; gap: var(--s-1); flex-wrap: wrap; margin: 0; }
 .wr-question { font-weight: 600; margin: 0; }
+.wr-answer textarea { width: 100%; box-sizing: border-box; }
 .wr-tools { display: flex; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-2); }
 .wr-score { font-size: 1.6rem; font-weight: 700; margin: 0; }
 .wr-result h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }

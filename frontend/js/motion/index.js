@@ -113,7 +113,7 @@ export function mountGraph(host, onPick) {
   // The 2D map stays visible until the 3D one is really on screen: a failed or slow 3D scene must never leave the box empty.
   const show3d = (on) => section?.classList.toggle('is-3d', on);
   const sync = () => {
-    const has = Boolean(map?.nodes?.length) && !failed;
+    const has = Boolean(map?.nodes?.length) && !failed && !isLite();   // Lite mode draws no 3D: no empty box above the drawn map
     host.hidden = !has;
     host.classList.toggle('is-loading', has && !host.querySelector('canvas'));
     if (!has) show3d(false);
@@ -127,6 +127,7 @@ export function mountGraph(host, onPick) {
     created.dispose = () => { show3d(false); dispose(); sync(); };
     return created;
   }, () => {}, { onFail: fail, wait: 800 });
+  document.addEventListener('eklavya:lite', sync);
   return {
     update(next) { map = next; failed = false; sync(); current()?.update(next); },
     focus(id) { current()?.focus(id); },

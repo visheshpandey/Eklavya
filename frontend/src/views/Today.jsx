@@ -149,7 +149,7 @@ function Subjects({ dashboard }) {
     <div className="subs" id="subjects">
       {list.map((subject) => (
         <button key={subject.id} className={`sub s-${subject.tone}`} type="button" onClick={() => { bus.mapTopic = subject.weakestTopicId; notes.openTopic(subject.weakestTopicId); showView('progress'); }}>
-          <span className="mono">{subject.label}</span><span className="serif-sm">{subject.name}</span>
+          <span className="mono">{t(`tone.${subject.tone}`)}</span><span className="serif-sm">{subject.name}</span>
           <span className="det">{`${t('home.topics', { n: subject.topics })} · ${subject.weak ? t('home.toRevisit', { n: subject.weak }) : t('home.steady')}`}</span>
           <span className="bar"><i style={{ width: `${subject.mastery ?? 0}%` }} /></span>
           <span className="row mono"><span>{t('home.mastery')}</span><strong>{subject.mastery === null ? t('home.notStarted') : `${subject.mastery}%`}</strong></span>

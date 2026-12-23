@@ -61,7 +61,7 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
             <option value="hindi" lang="hi">हिन्दी</option>
           </select>
           <div id="topMenu" className={`topmenu${menu ? ' open' : ''}`} role="group" aria-label="Settings">
-            <button className="btn btn-secondary" id="soundBtn" type="button" aria-pressed={soundOn} onClick={() => { sound.set(!soundOn); saveSound(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.pageTurn(); }}><span className="sound-label">{soundOn ? 'Sound on' : 'Sound off'}</span></button>
+            <button className="btn btn-secondary" id="soundBtn" type="button" aria-pressed={soundOn} onClick={() => { sound.set(!soundOn); saveSound(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.pageTurn(); }}><span className="sound-label">{t(soundOn ? 'top.soundOn' : 'top.soundOff')}</span></button>
             <label className="menu-label" htmlFor="tutor">{t('pg.tutorPersona')}</label>
             <select id="tutor" className="select" value={tutor} onChange={(event) => { setTutor(event.target.value); saveTutor(event.target.value); }}>
               <option value="mentor">{t('pg.mentor')}</option>
@@ -75,8 +75,9 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
             <hr className="menu-rule" />
             {installable && <button className="menu-item" type="button" onClick={async () => { setMenu(false); if (await installer.current.install() === 'accepted') notifier.success('Eklavya is on your home screen.'); }}>{t('pg.install')}</button>}
             <button className="menu-item" type="button" onClick={() => { setMenu(false); onTour(); }}>{t('pg.tour')}</button>
-            <button className="menu-item" type="button" onClick={() => { setLite(!isLite()); location.reload(); }}>{isLite() ? 'Lite mode: on (turn off)' : 'Lite mode: off (turn on)'}</button>
-            {!signedIn && <button className="menu-item" type="button" onClick={() => { setMenu(false); onSignIn(); }}>Sign in or create an account</button>}
+            <button className="menu-item" type="button" onClick={() => { setLite(!isLite()); location.reload(); }}>{t(isLite() ? 'top.liteOn' : 'top.liteOff')}</button>
+            {!signedIn && <button className="menu-item" type="button" onClick={() => { setMenu(false); onSignIn(); }}>{t('top.signInCreate')}</button>}
+            <a className="menu-item" href="/privacy.html" target="_blank" rel="noopener">{t('top.privacy')}</a>
           </div>
           <button id="btnStreak" className={`streak-chip${days > 0 ? ' is-on' : ''}`} type="button" aria-expanded={streak} aria-controls="streakSheet"
             aria-label={`Learning streak: ${days} day${days === 1 ? '' : 's'}`} onClick={() => setStreak(!streak)}>
@@ -84,7 +85,7 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
           </button>
           <button id="btnMore" className="icon-btn" type="button" aria-expanded={menu} aria-controls="topMenu" aria-label="Settings: tutor, language, display"
             onClick={() => setMenu(!menu)}><span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>⋯</span></button>
-          {!signedIn && <button className="btn btn-primary" type="button" onClick={onSignIn}>Sign in</button>}
+          {!signedIn && <button className="btn btn-primary" type="button" onClick={onSignIn}>{t('top.signIn')}</button>}
           <button className="icon-btn top-account" hidden={!signedIn} type="button" aria-label="Account" onClick={onAccount}><Icon name="user" size={18} /></button>
           <button className="btn btn-secondary" type="button" aria-label={t('cmd.trigger')} aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>
             <Icon name="magnifying-glass" size={16} /><span className="cmd-trigger-text">{t('cmd.search')}</span>

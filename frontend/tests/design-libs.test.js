@@ -64,7 +64,7 @@ test('question words are highlighted with their endings, and a long passage show
   assert.deepEqual(splitByTerms('Nothing here', []), [{ text: 'Nothing here', hit: false }]);
   assert.doesNotThrow(() => splitByTerms('a.b (c) [d]', ['a.b', '(c)', '[d]']));    // regex characters in a term are safe
   const text = 'First sentence is filler. The learning rate sets the step size. Another filler line. The rate can be too large.';
-  assert.equal(bestSentences(text, ['learning', 'rate'], 2), 'The learning rate sets the step size. The rate can be too large.');
+  assert.equal(bestSentences(text, ['learning', 'rate'], 2), 'The learning rate sets the step size. … The rate can be too large.');
   assert.equal(bestSentences('Short one.', ['x'], 3), 'Short one.');
 });
 
@@ -175,4 +175,9 @@ test('the help line above the mode cards names the topic and says what to do', (
   assert.match(helpLine({ weakestName: 'OS: Paging' }), /OS: Paging \(your weakest topic\)/);
   assert.match(helpLine({}), /Just talk to Eklavya/);
   assert.equal(helpLine({ selectedName: 'A', weakestName: 'B' }).includes('B'), false);
+});
+
+test('sentences that were skipped are marked, so two that were apart do not read as one', () => {
+  const text = 'UDP suits video. It is small. Nothing else here. TCP is used for files.';
+  assert.equal(bestSentences(text, ['udp', 'tcp'], 2), 'UDP suits video. … TCP is used for files.');
 });

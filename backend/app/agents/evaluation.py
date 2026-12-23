@@ -14,6 +14,9 @@ from app.services import access
 SPOKEN_LETTERS = {"ay": "A", "eh": "A", "bee": "B", "be": "B", "see": "C", "sea": "C", "dee": "D"}
 
 
+CLEARED_BY_OTHERS = 3
+
+
 def parse_choice(answer: str, options):
     """Return 'A'-'D' or None if the answer cannot be mapped to an option."""
     text = (answer or "").strip()
@@ -77,10 +80,7 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
         "confidence_score = excluded.confidence_score, last_updated = CURRENT_TIMESTAMP",
         (user_id, topic_id, after, confidence))
 
-    resolved = 0
-    if is_correct:
-        resolved = _resolve(user_id, topic_id)
-    else:
+    if not is_correct:
         db.execute(
             "INSERT INTO misconceptions (user_id, topic_id, misconception_text, label, severity, question_id) VALUES (?, ?, ?, ?, ?, ?)",
             (user_id, topic_id, found["text"], found["label"], found["severity"], question_id))
@@ -95,6 +95,7 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
             " confidence, mastery_before, mastery_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (user_id, topic_id, question_id, q["question"], student_answer, int(is_correct), confidence, before, after))
 
+    resolved = _resolve(user_id, topic_id, question_id) if is_correct else 0   # after the attempt is saved: it counts too
     topic = db.one("SELECT topic_name FROM topics WHERE id = ?", (topic_id,))["topic_name"]
     if is_correct:
         action = "Review next question" + (f"; resolved {resolved} misconception{'' if resolved == 1 else 's'}" if resolved else "")
@@ -115,8 +116,13 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
     }
 
 
-def _resolve(user_id: int, topic_id: int) -> int:
+def _resolve(user_id: int, topic_id: int, question_id: int) -> int:
+    """A mistake is cleared by solving the question it was made on, or by solving ``CLEARED_BY_OTHERS`` different questions of the
+    topic since. One right answer about something else in the topic does not show it is gone."""
     with db.get_conn() as c:
-        cur = c.execute("UPDATE misconceptions SET resolved = 1 WHERE user_id = ? AND topic_id = ? AND resolved = 0",
-                        (user_id, topic_id))
+        cur = c.execute(
+            "UPDATE misconceptions SET resolved = 1 WHERE user_id = ? AND topic_id = ? AND resolved = 0 AND (question_id = ? OR "
+            "(SELECT COUNT(DISTINCT a.question_id) FROM quiz_attempts a WHERE a.user_id = misconceptions.user_id "
+            "AND a.topic_id = misconceptions.topic_id AND a.is_correct = 1 AND a.answered_at >= misconceptions.detected_at) >= ?)",
+            (user_id, topic_id, question_id, CLEARED_BY_OTHERS))
         return cur.rowcount

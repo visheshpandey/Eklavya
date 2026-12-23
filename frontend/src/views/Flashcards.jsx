@@ -5,7 +5,7 @@ import { bus, home, notifier, showView, sound, store } from '../core.js';
 import { useSelector, useT } from '../hooks.js';
 import { selectDashboard, selectFlashcards, selectSelectedTopicId, selectToday } from '../../js/state/selectors.js';
 import { dueCount } from '../../js/lib/cards.js';
-import { flashcardKey } from '../../js/lib/shortcut-guard.js';
+import { flashcardKey, isEditable } from '../../js/lib/shortcut-guard.js';
 import { CIRCUMFERENCE, ringColor } from '../../js/lib/ring.js';
 import { comesBack } from '../../js/lib/leitner.js';
 import { BOXES_HELP } from '../../js/lib/progress-text.js';
@@ -130,8 +130,9 @@ function Review({ onNeedNotes }) {
   useEffect(() => {
     const onKey = (event) => {
       const state = latest.current;
-      const typing = (target) => target instanceof Element && Boolean(target.closest('input, textarea, select, a, [contenteditable], button:not([role="tab"])'));
-      const action = flashcardKey(event, { view: store.getState().ui.view, editable: typing(event.target) || typing(document.activeElement),
+      const control = (target) => target instanceof Element && Boolean(target.closest('a, button:not([role="tab"])'));
+      const action = flashcardKey(event, { view: store.getState().ui.view, editable: isEditable(event.target) || isEditable(document.activeElement),
+        onControl: control(event.target) || control(document.activeElement),
         dialogOpen: Boolean(document.querySelector('dialog[open]')), flipped: state.flipped, summary: state.summary });
       if (!action) return;
       event.preventDefault();

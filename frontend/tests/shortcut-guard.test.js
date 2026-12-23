@@ -111,3 +111,9 @@ test('flashcard keys do nothing on other pages, in a field, in a dialog, with a 
   assert.equal(flashcardKey({ key: '1', altKey: true }, onCards), null);
   assert.equal(flashcardKey({ key: ' ', isComposing: true }, onCards), null);
 });
+
+test('after clicking a card, 1 2 3 still rate it; Space on a focused button is left to the button', () => {
+  const on = { view: 'flashcards', editable: false, onControl: true, dialogOpen: false, flipped: true, summary: null };
+  assert.equal(flashcardKey({ key: '3' }, on), 'known');
+  assert.equal(flashcardKey({ key: ' ' }, on), null);
+});

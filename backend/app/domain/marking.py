@@ -57,6 +57,14 @@ def total(points: list, covered_ids, max_marks: float) -> float:
     return min(float(max_marks), sum(p["marks"] for p in points if p["id"] in seen))
 
 
+def clip(text: str, limit: int) -> str:
+    """At most ``limit`` characters, cut between words and marked with an ellipsis."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    return (cut.rsplit(None, 1)[0] if len(cut.split()) > 1 else cut) + "\u2026"
+
+
 def quote_found(quote: str, answer: str) -> bool:
     """A quote counts only if most of its words really are in the answer (Hindi, English and Hinglish alike)."""
     q = tokens(quote)

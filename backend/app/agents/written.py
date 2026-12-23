@@ -71,7 +71,7 @@ def new_question(user_id: int, topic_id: int, marks: int = 5) -> dict:
     topic = access.own_topic(user_id, topic_id)
     prompt = f"""Write one {marks}-mark exam question on "{topic['topic_name']}" in the style of an Indian college written exam, using the notes below.
 Return JSON: {{"question": "...", "points": [{{"text": "...", "marks": 1}}], "model_answer": "..."}}
-The points are what a full-marks answer must contain and add up to {marks} marks. Do not repeat these questions:
+The points are what a full-marks answer must contain and add up to {marks} marks. The notes may cover other topics too: ask only about "{topic['topic_name']}". Do not repeat these questions:
 {chr(10).join('- ' + q[:150] for q in known) or '(none yet)'}
 Notes:
 {_notes(topic_id) or topic['topic_name']}"""
@@ -157,7 +157,7 @@ Return JSON: {{"covered": [{{"id": 1, "quote": "the student's own words that cov
                 continue
             if any(p["id"] == pid for p in points) and marking.quote_found(str(item.get("quote") or ""), answer):
                 covered.append(pid)
-                quotes[pid] = str(item.get("quote"))[:200]
+                quotes[pid] = marking.clip(str(item.get("quote")), 200)
     score = marking.total(points, covered, row["marks"])
     missing = [p for p in points if p["id"] not in set(covered)]
     note = reason or ("Full marks." if not missing else f"You covered {len(covered)} of {len(points)} points.")

@@ -34,15 +34,22 @@ def _known_note(known) -> str:
             "that exact name. Add a new topic only for an idea none of them covers.\n")
 
 
+WORDS_PER_TOPIC = 60   # ordinary notes: about one topic for this many words
+
+
 def _llm_topics(text: str, limit: int = MAX_TOPICS, slides: bool = False, known=()):
+    syllabus = slides or retrieval.is_outline([{"text": text}])
+    if not syllabus:   # notes that explain things, not a list: a page is a few topics, not twenty
+        limit = min(limit, max(2, len(text.split()) // WORDS_PER_TOPIC))
     prompt = (
         f'Return JSON {{"topics": ["Topic 1", "Topic 2"]}}: 1-{limit} study topics (1-6 words each) covering the notes '
         "below, in the order they appear. If the notes contain several subjects or courses, start each topic with a short "
         'subject name so topics are distinguishable (for example "DBMS: Normalization"). Skip administrative parts such as '
         "reference books, marks, credits or exam rules.\n"
-        "If the text is a syllabus or a list of topics (short items, few full sentences), keep EVERY listed topic as its own "
-        "topic, even a single word such as \"Paging\" or \"Deadlock\": do not merge items, drop them or summarise them into "
-        "broader groups. Keep the student's own wording.\n" + (SLIDES_NOTE if slides else "") + _known_note(known) + "\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
+        + ("If the text is a syllabus or a list of topics (short items, few full sentences), keep EVERY listed topic as its own "
+           "topic, even a single word such as \"Paging\" or \"Deadlock\": do not merge items, drop them or summarise them into "
+           "broader groups. " if syllabus else "A topic is something the notes spend several sentences on; a term mentioned once is not one. ")
+        + "Keep the student's own wording.\n" + (SLIDES_NOTE if slides else "") + _known_note(known) + "\nNotes:\n" + text[:TOPIC_TEXT_CHARS]
     )
     data = llm_json(SYSTEM, prompt, temperature=0.2, timeout_ms=settings.gemini_long_timeout_ms)
     names = [str(t).strip() for t in extract_list(data, "topics") if str(t).strip()]

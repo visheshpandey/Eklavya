@@ -31,7 +31,7 @@ export function Rail({ onAccount }) {
       </div>
       <button className="me" type="button" onClick={onAccount}>
         <span className="av" aria-hidden="true">{initialOf(signedIn ? me?.name : '')}</span>
-        <span><b>{signedIn ? (me?.name || 'Account') : 'Sign in'}</b><small>{signedIn ? (me?.email ?? 'Signed in') : 'Demo learner'}</small></span>
+        <span><b>{signedIn ? (me?.name || t('rail.account')) : t('top.signIn')}</b><small>{signedIn ? (me?.email ?? t('rail.signedIn')) : t('rail.guest')}</small></span>
       </button>
     </aside>
   );

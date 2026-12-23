@@ -26,6 +26,7 @@ function ExamDialog({ onClose, onDone }) {
   const subjects = groupSubjects(useSelector(selectDashboard)?.mastery ?? []).filter((s) => s.subjectId);
 
   useEffect(() => { dialog.current.showModal(); }, []);
+  useEffect(() => { dialog.current.querySelector('#exam-title')?.scrollIntoView({ block: 'nearest' }); }, [index, stage]);   // the next question starts in view
   useEffect(() => {
     if (stage !== 'exam') return;
     const timer = setInterval(() => setLeft((s) => s - 1), 1000);
@@ -71,6 +72,7 @@ function ExamDialog({ onClose, onDone }) {
         )}
         {stage === 'exam' && (
           <div className="exam-body">
+            {exam.total < exam.requested && <p className="hint">{t('exam.fewer', { n: exam.total })}</p>}
             <p className="exam-clock-row"><span className="meta-chip">{q.topic}</span><span id="exam-clock" className={`exam-clock${left <= 60 ? ' is-low' : ''}`} role="timer">{clock(Math.max(0, left))}</span></p>
             <div className="exam-q"><Markdown className="md q-md" text={q.question} /></div>
             <div className="choices">{q.options.map((text) => { const letter = text.trim()[0]; return <button key={letter} className={`choice${answers[q.position] === letter ? ' is-picked' : ''}`} type="button" aria-pressed={answers[q.position] === letter} onClick={() => setAnswers({ ...answers, [q.position]: letter })}><Markdown as="span" inline text={text} /></button>; })}</div>

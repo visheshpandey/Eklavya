@@ -22,5 +22,7 @@ export function bestSentences(text, terms, count = 3) {
   if (sentences.length <= count) return text;
   const wanted = (terms ?? []).map((t) => String(t).toLowerCase());
   const scored = sentences.map((sentence, index) => ({ index, sentence, score: wanted.filter((t) => sentence.toLowerCase().includes(t)).length }));
-  return scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, count).sort((a, b) => a.index - b.index).map((s) => s.sentence).join(' ');
+  const chosen = scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, count).sort((a, b) => a.index - b.index);
+  // sentences that were skipped are shown as " … ", so two that were apart never read as one statement
+  return chosen.map((s, i) => `${i && s.index !== chosen[i - 1].index + 1 ? '… ' : ''}${s.sentence}`).join(' ');
 }
