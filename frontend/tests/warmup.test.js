@@ -92,5 +92,7 @@ test('the health ping is true only for an {"ok": true} answer, and false for err
   assert.equal(await healthPing({ fetchFn: async () => ({ ok: true, json: async () => { throw new Error('html'); } }) })(), false);
   assert.equal(await healthPing({ fetchFn: async () => { throw new TypeError('network'); } })(), false);
   const hangs = healthPing({ fetchFn: (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))), timeoutMs: 20 });
+  const alive = setInterval(() => {}, 1000);   // the ping's own timer does not keep Node running, and nothing else here does
   assert.equal(await hangs(), false);                                                                // a sleeping server holds the request open: given up after the timeout
+  clearInterval(alive);
 });
