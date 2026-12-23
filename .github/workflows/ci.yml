@@ -53,8 +53,7 @@ jobs:
           set +e
           python -m pytest -q -p no:cacheprovider --tb=short | tee result.txt
           code=${PIPESTATUS[0]}
-          grep -E "^(FAILED|ERROR) |passed|failed" result.txt | head -n 9 | sed 's/^/::error::/' > notes.txt
-          if [ "$code" -ne 0 ]; then cat notes.txt; fi
+          if [ "$code" -ne 0 ]; then { grep -E "^FAILED " result.txt | head -n 8; tail -n 1 result.txt; } | sed 's/^/::error::/'; fi
           exit $code
 
   frontend:
@@ -65,5 +64,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm test
+      - name: npm test
+        shell: bash
         working-directory: frontend
+        run: |
+          set +e
+          npm test | tee result.txt
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then { grep -E "^(✖|  [A-Za-z]*Error)|Cannot find" result.txt | head -n 8; } | sed 's/^/::error::/'; fi
+          exit $code

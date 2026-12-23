@@ -92,7 +92,7 @@ def test_a_D_heard_while_the_tutor_is_speaking_changes_nothing(test_session):
     asyncio.run(session._handle(gemini, heard("D")))          # ...and its own voice comes back as "D"
     asyncio.run(session._final("user"))
     assert [e for e in ws.events if e["type"] == "transcript" and e["role"] == "user"] == []          # not shown as "You: D"
-    assert db.one("SELECT COUNT(*) AS n FROM transcripts WHERE session_id IS ? AND role = 'user'", (session.session_id,))["n"] == 0
+    assert db.one("SELECT COUNT(*) AS n FROM transcripts WHERE session_id = ? AND role = 'user'", (session.session_id,))["n"] == 0
     assert (session.ctx.current_question_id, session.ctx.asked_ids, session.ctx.results) == before     # the test state did not move
 
 

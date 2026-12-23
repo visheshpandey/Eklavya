@@ -37,6 +37,11 @@ def test_fetchone_reads_one_row_and_nothing_after_a_write():
     assert db._PgCursor(FakeCursor([], description=None), "UPDATE t SET a = 1").fetchone() is None
 
 
+def test_a_question_mark_inside_quoted_text_is_not_a_blank():
+    sql = db._pg_sql("SELECT 'What is recall?' , '50%' FROM t WHERE a = ? AND b LIKE ?")
+    assert sql == "SELECT 'What is recall?' , '50%%' FROM t WHERE a = %s AND b LIKE %s"
+
+
 def test_a_crash_answers_with_cors_headers_and_the_plain_message():
     crashing = create_app()
 

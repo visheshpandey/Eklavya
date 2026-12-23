@@ -9,6 +9,7 @@ import json
 import logging
 import re
 import sqlite3
+import time
 from contextlib import contextmanager
 
 from app.config import settings
@@ -220,6 +221,7 @@ PG = bool(settings.database_url)
 # ---------------------------------------------------------------- Postgres engine
 _NOW = "to_char(timezone('utc', now()), 'YYYY-MM-DD HH24:MI:SS')"   # the same text format SQLite's CURRENT_TIMESTAMP gives
 _pool = None
+SLOW_CONNECTION_SECONDS = 2
 
 
 def _get_pool():
@@ -238,7 +240,7 @@ def _get_pool():
 
 def _pg_sql(sql, returning=True):
     """SQLite-style statement -> Postgres: ? placeholders, OR IGNORE/REPLACE, timestamps, and RETURNING id for inserts."""
-    sql = sql.replace("%", "%%").replace("?", "%s").replace("CURRENT_TIMESTAMP", _NOW)
+    sql = re.sub(r"'[^']*'|\?", lambda m: "%s" if m[0] == "?" else m[0], sql.replace("%", "%%")).replace("CURRENT_TIMESTAMP", _NOW)   # a ? inside quoted text stays
     if re.match(r"\s*INSERT OR REPLACE INTO chunk_embeddings", sql):
         return sql.replace("INSERT OR REPLACE INTO", "INSERT INTO", 1) + " ON CONFLICT (chunk_id) DO UPDATE SET vector = EXCLUDED.vector"
     ignore = bool(re.match(r"\s*INSERT OR IGNORE", sql))
@@ -303,7 +305,11 @@ def get_conn():
     """Open a connection, commit on success, roll back (and log) on any error, always close/return it."""
     if PG:
         try:
+            asked = time.monotonic()
             with _get_pool().connection() as conn:
+                waited = time.monotonic() - asked
+                if waited > SLOW_CONNECTION_SECONDS:   # tells a slow database apart from a slow model in the server log
+                    log.warning("Waited %.1f s for a database connection", waited)
                 yield _PgConn(conn)
         except Exception:
             log.exception("Database operation failed; rolled back")
