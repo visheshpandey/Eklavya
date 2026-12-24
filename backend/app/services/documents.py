@@ -5,7 +5,7 @@ from app.services import access, subjects
 
 # tables that hold per-student progress keyed by topic
 _PROGRESS_TABLES = ("quiz_attempts", "misconceptions", "study_missions", "learner_mastery", "learner_state", "mastery_events",
-                    "flashcards", "vivas", "debates", "boards", "written_attempts", "written_questions")
+                    "flashcards", "vivas", "debates", "boards", "written_attempts", "written_questions", "twins", "cases")
 
 
 def _forget_topics(conn, user_id: int, topic_ids: list) -> None:

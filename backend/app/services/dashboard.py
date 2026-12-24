@@ -23,7 +23,7 @@ def build_dashboard(user_id: int) -> dict:
         "FROM misconceptions x JOIN topics t ON t.id = x.topic_id "
         "WHERE x.user_id = ? AND x.resolved = 0 ORDER BY x.id DESC", (user_id,))
     resolved = db.one("SELECT COUNT(*) AS n FROM misconceptions WHERE user_id = ? AND resolved = 1", (user_id,))["n"]
-    alerts = [{"type": "misconception", "severity": m["severity"], "topic": m["topic_name"],
+    alerts = [{"type": "misconception", "severity": m["severity"], "topic": m["topic_name"], "topic_id": m["topic_id"],
                "message": m["misconception_text"]} for m in open_misconceptions]
     alerts += [{"type": "weak_topic", "severity": "medium", "topic": w["topic_name"],
                 "message": f"{w['topic_name']} mastery is {w['mastery_score']:.0f}%"} for w in weak[:3]]

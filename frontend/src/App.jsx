@@ -13,6 +13,8 @@ import { CommandMenu } from './ui/CommandMenu.jsx';
 import { Onboarding } from './ui/Onboarding.jsx';
 import { CramDialog } from './ui/CramDialog.jsx';
 import { WrittenPractice } from './ui/WrittenPractice.jsx';
+import { TwinPaper } from './ui/TwinPaper.jsx';
+import { CaseTalk } from './ui/CaseTalk.jsx';
 import { StudyHost } from './ui/StudyTimer.jsx';
 import { CareDialog } from './ui/CareCard.jsx';
 import { Tour } from './ui/Tour.jsx';
@@ -115,6 +117,8 @@ export function App() {
       <Onboarding />
       <CramDialog />
       <WrittenPractice />
+      <TwinPaper />
+      <CaseTalk />
       <StudyHost />
       <CareDialog />
       {tour && <Tour onClose={() => setTour(false)} />}

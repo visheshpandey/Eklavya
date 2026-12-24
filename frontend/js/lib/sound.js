@@ -106,12 +106,13 @@ export function createSound({ on = true, audio = globalThis } = {}) {
   }
 
   /** Read text aloud. `force` is for a button the student pressed on purpose: it works even when the Sound toggle is off. */
-  function speak(text, lang = 'en-IN', { force = false } = {}) {
+  function speak(text, lang = 'en-IN', { force = false, onEnd } = {}) {
     if ((!enabled && !force) || !audio.speechSynthesis) return false;
     try {
       audio.speechSynthesis.cancel();
       const utterance = new audio.SpeechSynthesisUtterance(text);
       utterance.lang = lang;
+      if (onEnd) utterance.onend = onEnd;
       audio.speechSynthesis.speak(utterance);
       return true;
     } catch { return false; }

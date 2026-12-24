@@ -100,7 +100,7 @@ def change_password(user_id: int, current: str, new: str) -> dict:
 
 # rows that belong to the user directly; documents (with their topics, notes and questions) are removed first
 _USER_TABLES = ("study_times", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "agent_logs", "learner_state",
-                "boards", "flashcards", "password_resets", "push_subscriptions", "doubts", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports")
+                "boards", "flashcards", "password_resets", "push_subscriptions", "doubts", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports", "twins", "cases")
 
 
 def delete_account(user_id: int, password: str, confirm: str) -> dict:
@@ -137,7 +137,7 @@ def erase_user(user_id: int) -> None:
 # Tables whose rows move from the guest to the account. Every table with a user_id column is listed here or in NOT_ADOPTED
 # (tests/test_adopt_guest.py checks it), so adding a table forces a decision instead of silently losing a student's data.
 ADOPTED_TABLES = ("documents", "study_times", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "learner_state", "mastery_events",
-                  "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports")
+                  "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports", "twins", "cases")
 NOT_ADOPTED = ("agent_logs", "password_resets", "push_subscriptions", "group_members", "challenges", "challenge_attempts")
 
 

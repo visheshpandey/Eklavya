@@ -187,6 +187,14 @@ CREATE TABLE IF NOT EXISTS challenge_attempts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, challenge_id INTEGER, user_id INTEGER, correct INTEGER, total INTEGER,
     seconds INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(challenge_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS twins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, topic_id INTEGER, answer TEXT, planted TEXT, common INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS cases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, topic_id INTEGER, story TEXT, chat TEXT, met TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP, finished_at TEXT
+);
 CREATE TABLE IF NOT EXISTS study_times (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, subject_id INTEGER, topic_id INTEGER, kind TEXT,
     started_at TEXT, ended_at TEXT, client_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP

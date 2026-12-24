@@ -5,19 +5,21 @@ import { selectDashboard, selectHistory, selectMission } from '../../../js/state
 import { plural, truncate } from '../../../js/lib/format.js';
 import { weakestLine } from '../../../js/lib/weakest.js';
 import { Icon } from '../../ui/Icon.jsx';
+import { openTwin } from '../../ui/TwinPaper.jsx';
 
 const LEVEL = { high: ['HIGH', 'lv-hi'], medium: ['MED', 'lv-md'], low: ['LOW', 'lv-lo'] };
 const WINNER_KEY = { student: 'debate.youWon', eklavya: 'debate.eklavyaWon', draw: 'debate.draw' };
 
 export function Alerts() {
   const dashboard = useSelector(selectDashboard);
+  const { t } = useT();
   const open = dashboard?.alerts.filter((a) => a.type === 'misconception') ?? [];
   return (
     <ul id="alerts" className="list">
       {dashboard && open.length === 0 && <li className="empty">{dashboard.misconceptions_resolved ? `${plural(dashboard.misconceptions_resolved, 'misconception')} resolved. Nice work.` : 'No misconceptions detected yet.'}</li>}
       {open.map((a, i) => {
         const [word, tone] = LEVEL[a.severity] ?? LEVEL.medium;
-        return <li key={i} className={`miss alert ${a.severity}`}><span className={`lvl ${tone}`}>{word}</span><div><b>{a.message}</b><small>{`${a.topic} · ${a.severity} confidence`}</small></div></li>;
+        return <li key={i} className={`miss alert ${a.severity}`}><span className={`lvl ${tone}`}>{word}</span><div><b>{a.message}</b><small>{`${a.topic} · ${a.severity} confidence`}</small>{a.topic_id && <button className="btn btn-quiet btn-sm" type="button" onClick={() => openTwin({ topicId: a.topic_id })}>{t('tw.fromMistake')}</button>}</div></li>;
       })}
     </ul>
   );

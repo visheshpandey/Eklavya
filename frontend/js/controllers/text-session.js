@@ -123,7 +123,7 @@ export function createTextSession({ store, backend, emit, notifier, getLanguage,
       advance.disarm();
       if (topicId == null || !QUESTIONS_PER_MODE[mode]) {
         say(topicId != null && mode !== 'free'
-          ? 'Viva and debate need your voice. Pick Learn, Test or Revise to carry on by typing.'
+          ? mode === 'case' ? 'This case was by voice. Open Real case again and pick Type to do one by typing.' : 'Viva and debate need your voice. Pick Learn, Test or Revise to carry on by typing.'
           : 'Type your question and I will answer from your notes.');
         return;
       }

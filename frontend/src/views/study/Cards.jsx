@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { actions, session, showView, store } from '../../core.js';
 import { useSelector, useT } from '../../hooks.js';
-import { selectBoardIndex, selectBoards, selectDashboard, selectDebateScores, selectMessages, selectPhase, selectQuestion, selectResult, selectSelectedTopicId, selectSummary, selectTopicDetail, selectVerdict, selectViva } from '../../../js/state/selectors.js';
+import { selectBoardIndex, selectBoards, selectCase, selectDashboard, selectDebateScores, selectMessages, selectPhase, selectQuestion, selectResult, selectSelectedTopicId, selectSummary, selectTopicDetail, selectVerdict, selectViva } from '../../../js/state/selectors.js';
 import { round1 } from '../../../js/lib/format.js';
 import { parseFormula } from '../../../js/lib/formula.js';
 import { changeParts, changeText, masteryChange } from '../../../js/lib/mastery-change.js';
@@ -12,6 +12,7 @@ import { feedbackLimitMs, feedbackMs } from '../../../js/lib/feedback-timing.js'
 import { createAnswerGuard } from '../../../js/lib/answer-guard.js';
 import { boardFoldedFor } from '../../../js/lib/board.js';
 import { Icon } from '../../ui/Icon.jsx';
+import { CaseReport } from '../../ui/CaseTalk.jsx';
 import { Markdown } from '../../ui/Markdown.jsx';
 
 export function TopicHeader() {
@@ -225,6 +226,19 @@ export function VivaCard() {
           {viva.marks.length > 0 && <div className="viva-marks"><span className="hint">{t('viva.marks')}</span><ol className="viva-mark-list">{[...viva.marks].sort((a, b) => a.number - b.number).map((m) => <li key={m.number} className={`viva-mark mark-${m.mark >= 1.5 ? 'good' : m.mark >= 1 ? 'ok' : 'low'}`} title={m.feedback}>{`${m.number}: ${fmt(m.mark)}/${m.out_of}`}</li>)}</ol><p className="viva-feedback">{viva.marks.at(-1).feedback}</p></div>}
         </div>
       )}
+    </section>
+  );
+}
+
+export function CaseCard() {
+  const run = useSelector(selectCase);
+  const { t } = useT();
+  if (!run) return <section id="caseCard" className="quiz viva" aria-label={t('cs.title')} hidden />;
+  return (
+    <section id="caseCard" className="quiz viva" aria-label={t('cs.title')}>
+      <div className="quiz-head"><h3 className="quiz-count"><Icon name="user" size={20} />{run.person || t('cs.title')}</h3><span className="quiz-topic">{t('cs.goals', { met: run.met, total: run.total })}</span></div>
+      {run.role && <p className="hint">{t('cs.you', { role: run.role })}</p>}
+      {run.report ? <CaseReport report={run.report} /> : <p className="hint">{t('cs.learnOnly')}</p>}
     </section>
   );
 }

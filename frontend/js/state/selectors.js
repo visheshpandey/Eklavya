@@ -21,6 +21,7 @@ export const selectSummary = (s) => s.session.summary;
 export const selectBoards = (s) => s.session.boards;
 export const selectSessionMission = (s) => s.session.mission;
 export const selectViva = (s) => s.session.viva;
+export const selectCase = (s) => s.session.case;
 export const selectDebateScores = (s) => s.session.debateScores;
 export const selectVerdict = (s) => s.session.verdict;
 export const selectSessionMode = (s) => s.session.mode;

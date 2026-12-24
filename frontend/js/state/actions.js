@@ -28,6 +28,9 @@ export const ActionType = Object.freeze({
   VIVA_QUESTION_ASKED: 'session/vivaQuestion',
   VIVA_MARKED: 'session/vivaMarked',
   VIVA_REPORTED: 'session/vivaReport',
+  CASE_STARTED: 'session/caseStart',
+  CASE_MET: 'session/caseMet',
+  CASE_REPORTED: 'session/caseReport',
   DEBATE_SCORED: 'session/debateScored',
   DEBATE_JUDGED: 'session/debateJudged',
   TODAY_LOADED: 'data/todayLoaded',
@@ -78,6 +81,9 @@ export const actions = {
   debateScored: make(ActionType.DEBATE_SCORED),                // server `debate_score`: one argument's scores
   debateJudged: make(ActionType.DEBATE_JUDGED),                // server `debate_verdict`
   todayLoaded: make(ActionType.TODAY_LOADED),                  // GET /api/today
+  caseStarted: make(ActionType.CASE_STARTED),                  // server `case_start`: {person, role, opening, total}
+  caseMet: make(ActionType.CASE_MET),                          // server `case_goal`: {met, total}
+  caseReported: make(ActionType.CASE_REPORTED),                // server `case_report`: the report
   historyLoaded: make(ActionType.HISTORY_LOADED),              // GET /api/history: {vivas, debates}
   planLoaded: make(ActionType.PLAN_LOADED),                    // GET/PUT /api/plan
   conceptMapLoaded: make(ActionType.CONCEPT_MAP_LOADED),       // GET /api/concept-map: {nodes, links}

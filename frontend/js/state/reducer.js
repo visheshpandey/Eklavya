@@ -15,6 +15,7 @@ const emptySession = () => ({
   boards: [],         // whiteboard cards shown this session, oldest first (at most MAX_BOARDS)
   boardIndex: -1,     // which board is on screen; -1 = none
   viva: null,         // viva: {question, marks: [{number, mark, out_of, feedback}], report}
+  case: null,         // real case: {person, role, opening, total, met, report}
   debateScores: [],   // debate: one score per student argument
   verdict: null,      // debate: the final verdict
   mission: null,      // the mission Eklavya gave at the end of this session (shown in Study)
@@ -207,6 +208,12 @@ export function reducer(state, action) {
     }
     case A.VIVA_REPORTED:
       return withSession(state, { viva: { marks: [], ...state.session.viva, question: null, report: payload } });
+    case A.CASE_STARTED:   // sent again after a reconnect: what was already met and reported stays
+      return withSession(state, { case: { met: 0, report: null, ...state.session.case, ...payload } });
+    case A.CASE_MET:
+      return withSession(state, { case: { report: null, ...state.session.case, met: payload.met, total: payload.total } });
+    case A.CASE_REPORTED:
+      return withSession(state, { case: { ...state.session.case, report: payload } });
     case A.DEBATE_SCORED:
       return withSession(state, { debateScores: [...state.session.debateScores, payload] });
     case A.DEBATE_JUDGED:

@@ -1,6 +1,6 @@
 # Eklavya: end-to-end project guide
 
-Snapshot: **2026-12-21**, study timer, study record and Rounds 2 and 3 added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
+Snapshot: **2026-12-21**, study timer, study record and Rounds 2 to 4 added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
 it is deployed and tested, how to run it, what state it is in, and what is still open. It links to the deeper documents where
 those already hold the detail (request and response shapes, voice protocol, product requirements).
 
@@ -427,7 +427,7 @@ erDiagram
 
 Tables not drawn: `learner_state`, `mastery_events`, `agent_logs`, `study_missions`, `password_resets`, `push_subscriptions`,
 `feedback`, `ask_timings`, `vivas`, `viva_answers`, `debates`, `debate_rounds`, `group_members`, `study_times` (stretches of study
-time; deleting a file or a subject only clears the link, so the hours stay).
+time; deleting a file or a subject only clears the link, so the hours stay), `twins`, `cases`.
 
 Data rules: timestamps are UTC text, and the API turns them into the student's calendar day with `X-Timezone`; passwords are scrypt
 hashes; reset tokens are stored hashed with a 30-minute expiry; challenge answers never leave the server until the student has played.
@@ -921,13 +921,24 @@ deadlines are out. It is for students of any field, with no age check and no age
 | 1 | Study timer, today and week, hours next to improvement, diary, weekly report, friends' hours | built and released |
 | 2 | Edit your own cards, files and topics; search inside notes; one settings page; help and terms pages | built and released |
 | 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | built and released |
-| 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | next |
-| 5 | Speak Hindi and write English; notes check-up | planned |
+| 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | built and released |
+| 5 | Speak Hindi and write English; notes check-up | next |
 | 6 | Your own voice; group brain; what can I skip | planned |
 
 Checked for round 1: backend and frontend tests; the timer in real Chrome at phone width, in English and Hindi (closed tab, two
 tabs, no internet, server asleep, forgotten timer, across midnight, sign-out). Not checked: the bell with a locked phone (a web
 page cannot ring then), and a real voice call counted into the study time (the server tests cover the overlap).
+
+**Round 4.** My Twin (`agents/twin.py`): an answer with 2 or 3 planted mistakes, taken from the student's own open mistakes; a
+second reader (`agents/fact_check.py`) refuses an answer with a wrong line nobody planted. A line counts only when the student
+also fixes it. Real case (`agents/cases.py`): a made-up person, by voice (mode `case`, `prompts/persona_case.md`, tools
+`case_goal` and `finish_case`) or typed. A goal counts only when a second, strict reader agrees the student's words did it.
+In a voice case the goal counts on the tutor's call if that reader is busy, and the report quotes words only when they were
+really heard. The nine ways to study are grouped as Learn, Test yourself and Only on Eklavya.
+
+Checked for round 4: ten real-Gemini twin answers (every planted line wrong, no other line wrong); typed cases in five fields;
+the strict reader on nine sentences (9 right); phone-width browser check in English and Hindi with a scripted Gemini. Not
+checked: a real voice case with a microphone.
 
 ---
 
@@ -1033,6 +1044,12 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 | POST `/api/tutor/ask-photo` | G | multipart `file`, `question?`, `language` | as `/api/tutor/ask`, plus `asked`. An exercise also has `hint`; words about self-harm give `care:{message, helplines}` |
 | GET `/api/me/export` | G | | `{you, data:{table: rows}}` without secrets |
 | POST `/api/me/erase` | guest only | | `{deleted:true}`; an account is deleted with `POST /api/auth/delete` |
+| POST `/api/twin` | G | `{topic_id}` | `{twin_id,topic,lines,total,common,found[]}` |
+| POST `/api/twin/{id}/check` | G | `{line, fix}` | the same, plus `result` (`right`, `not_fixed`, `not_wrong`), `feedback`, `mastery` |
+| POST `/api/twin/{id}/reveal` | G | | the same, plus `all[{line,correct,why,found}]` |
+| POST `/api/cases` | G | `{topic_id}` | `{case_id,topic,person,role,opening,goals_total,goals_met,chat,report}` |
+| POST `/api/cases/{id}/say` | G | `{text, language}` | the same after one turn; words about self-harm add `care` and are not kept |
+| POST `/api/cases/{id}/finish` | G | | the same with `report`; moves mastery once |
 | POST `/api/demo/seed` | G | | `{seeded:true, user_id, document_id, ...}` resets the demo student with the sample notes |
 | GET `/api/dashboard` | G | | see 5.3.1 |
 | GET `/api/topics/{id}` | G | | `{topic_id, topic_name, document_id, mastery, notes:[{heading,text}], notes_are_related, open_misconceptions:[{misconception_text,severity}], question_count}` |
@@ -1109,7 +1126,7 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 ### 6. Voice WebSocket: `/ws/voice`
 
 #### 6.1 Connect
-`ws(s)://<api>/ws/voice?token=<token>&lang=hinglish&tutor=mentor|senior&mode=free|learn|test|revise|viva|debate&topic_id=N`
+`ws(s)://<api>/ws/voice?token=<token>&lang=hinglish&tutor=mentor|senior&mode=free|learn|test|revise|viva|debate|case&topic_id=N`
 plus for debates `&side=for|against&motion=<up to 200 chars>&style=tough|friendly` (`side` is the side **Eklavya** argues), and `&resume=<id>` to
 pick a dropped call up again. `&about=week` (with `tz`) starts a free talk about the student's study week. No `token` means the demo student. Modes other than `free` need `topic_id`. The student needs notes first.
 
@@ -1136,6 +1153,9 @@ pick a dropped call up again. `&about=week` (with `tz`) starts a free talk about
 | `board` | `kind:"formula"` `{title, formula, items[], result}` · `"steps"` `{title, items[], highlight}` · `"table"` `{title, headers[], rows[][]}`. Same title and kind again means update that card |
 | `viva_question` | `number, total, question, seconds, topic` |
 | `viva_mark` | `number, mark, out_of, feedback, mastery_before, mastery_after` |
+| `case_start` | `person, role, opening, total` (goals) |
+| `case_goal` | `met, total` |
+| `case_report` | `marks, out_of, percent, met[{text,marks,quote}], missed[{text,marks}]` |
 | `viva_report` | `topic, marks, out_of, percent, strengths, improve, answers[{question,mark,feedback}]` |
 | `debate_score` | `round, evidence, logic, rebuttal, strength, note, average` |
 | `debate_verdict` | `winner ("student"\|"eklavya"\|"draw"), student_score, eklavya_score, strength, improve, rounds` |

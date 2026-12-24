@@ -68,7 +68,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
     if (session.question && !session.result) return true;
     const viva = session.viva;
     if (viva?.question && (viva.marks?.length ?? 0) < (viva.number ?? 1)) return true;
-    return session.mode === SESSION_MODE.DEBATE;
+    return session.mode === SESSION_MODE.DEBATE || (session.mode === SESSION_MODE.CASE && !session.case?.report);
   }
 
   const active = () => voice.status !== VOICE_STATUS.IDLE;
@@ -196,6 +196,13 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
       case EVENT.VIVA_REPORT:
         watchdog.replied();
         store.dispatch(actions.vivaReported(stripType(event)));
+        onProgress();
+        break;
+      case EVENT.CASE_START: watchdog.replied(); store.dispatch(actions.caseStarted(stripType(event))); break;
+      case EVENT.CASE_GOAL: unconfirmed = null; store.dispatch(actions.caseMet(stripType(event))); break;
+      case EVENT.CASE_REPORT:
+        watchdog.replied();
+        store.dispatch(actions.caseReported(stripType(event)));
         onProgress();
         break;
       case EVENT.DEBATE_SCORE: unconfirmed = null; watchdog.replied(); store.dispatch(actions.debateScored(stripType(event))); break;

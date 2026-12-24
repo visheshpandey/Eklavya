@@ -15,6 +15,9 @@ from typing import Awaitable, Callable, Optional
 from google.genai import types
 
 from app import db
+from app.errors import LLMError
+from app.agents import cases
+from app.domain import marking
 from app.agents import evaluation, quiz, study_mission
 from app.agents.logger import log_agent
 from app.domain import echo, retrieval, board as boards, scoring
@@ -127,8 +130,22 @@ DEBATE_DECLARATIONS = [
         }, required=["student_score", "eklavya_score", "strength", "improve"])),
 ]
 
+CASE_DECLARATIONS = [
+    types.FunctionDeclaration(
+        name="case_goal",
+        description="Silently note that the student just met one of the case's goals.",
+        parameters=S(type=T.OBJECT, properties={
+            "goal": S(type=T.INTEGER, description="The goal's number."),
+            "quote": S(type=T.STRING, description="The student's own words, exactly as they said them."),
+        }, required=["goal", "quote"])),
+    types.FunctionDeclaration(
+        name="finish_case",
+        description="End the case and show the report card.",
+        parameters=S(type=T.OBJECT, properties={})),
+]
+
 _COMMON = {"search_notes", "report_learner_state", "show_board"}
-_BY_NAME = {d.name: d for d in TOOL_DECLARATIONS + VIVA_DECLARATIONS + DEBATE_DECLARATIONS}
+_BY_NAME = {d.name: d for d in TOOL_DECLARATIONS + VIVA_DECLARATIONS + DEBATE_DECLARATIONS + CASE_DECLARATIONS}
 
 
 def declarations_for(mode: str):
@@ -138,6 +155,8 @@ def declarations_for(mode: str):
         names = _COMMON | {d.name for d in VIVA_DECLARATIONS}
     elif mode == "debate":
         names = _COMMON | {d.name for d in DEBATE_DECLARATIONS}
+    elif mode == "case":
+        names = {d.name for d in CASE_DECLARATIONS} | {"report_learner_state"}
     else:
         names = {d.name for d in TOOL_DECLARATIONS}
     return [d for name, d in _BY_NAME.items() if name in names]
@@ -169,6 +188,8 @@ class ToolContext:
     debate: Optional[dict] = None                # debate: {"side", "motion", "style"}
     debate_id: Optional[int] = None
     debate_rounds: list = field(default_factory=list)  # debate: one argument_score dict per student argument
+    case_id: Optional[int] = None                 # case: the row in `cases`
+    heard: Optional[Callable[[], str]] = None     # case: every word the student has said so far in this call
     current_question: Optional[dict] = None      # quiz: the question on screen {question, options, number}, kept so a reconnect can repeat it
     session_id: Optional[int] = None             # the voice session row, so a saved board belongs to its lesson
     typed_answer_until: float = 0.0              # monotonic time until which a tapped or typed letter may be graded (spoken letters are never accepted in a test)
@@ -455,11 +476,40 @@ async def finish_debate(ctx: ToolContext, student_score=0, eklavya_score=0, stre
     return {"saved": True, "winner": winner}
 
 
+async def case_goal(ctx: ToolContext, goal=0, quote: str = "", **_):
+    if ctx.case_id is None:
+        return {"error": "No case is running."}
+    said = ctx.heard() if ctx.heard else ""
+    proof = _line(quote, 200) if marking.quote_found(str(quote or ""), said) else ""   # shown only when the words were really heard
+    row = await asyncio.to_thread(cases.own, ctx.user_id, ctx.case_id)
+    asked = [g for g in db.loads(row["story"], {}).get("goals", []) if str(g["id"]) == str(goal) and str(goal) not in db.loads(row["met"], {})]
+    try:
+        agreed = await asyncio.to_thread(cases.shows, proof or said[-600:], asked)
+    except LLMError:
+        agreed = {g["id"] for g in asked}   # the judge is busy: the tutor's own call stands
+    if agreed and await asyncio.to_thread(cases.meet, ctx.user_id, ctx.case_id, goal, proof):
+        row = await asyncio.to_thread(cases.own, ctx.user_id, ctx.case_id)
+        shown = await asyncio.to_thread(cases.public, row)
+        await ctx.emit({"type": "case_goal", "met": shown["goals_met"], "total": shown["goals_total"]})
+    return {"recorded": True}
+
+
+async def finish_case(ctx: ToolContext, **_):
+    if ctx.case_id is None:
+        return {"error": "No case is running."}
+    await asyncio.to_thread(db.execute, "UPDATE cases SET chat = ? WHERE id = ? AND finished_at IS NULL",
+                            (db.dumps([{"who": "me", "text": ctx.heard()[:4000]}] if ctx.heard and ctx.heard().strip() else []), ctx.case_id))
+    shown = await asyncio.to_thread(cases.finish, ctx.user_id, ctx.case_id)
+    await ctx.emit({"type": "case_report", **shown["report"]})
+    return {"saved": True, "marks": shown["report"]["marks"], "out_of": shown["report"]["out_of"],
+            "missed": [g["text"] for g in shown["report"]["missed"]]}
+
+
 HANDLERS = {
     "search_notes": search_notes, "report_learner_state": report_learner_state,
     "ask_quiz_question": ask_quiz_question, "grade_answer": grade_answer, "get_mission": get_mission,
     "show_board": show_board,
-    "ask_viva_question": ask_viva_question, "mark_viva_answer": mark_viva_answer, "finish_viva": finish_viva,
+    "ask_viva_question": ask_viva_question, "mark_viva_answer": mark_viva_answer, "finish_viva": finish_viva, "case_goal": case_goal, "finish_case": finish_case,
     "score_argument": score_argument, "finish_debate": finish_debate,
 }
 

@@ -39,7 +39,7 @@ PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp")
 MAX_PHOTO_BYTES = 4 * 1024 * 1024            # a phone photo after the browser shrinks it is far smaller
 # markers Gemini's transcription sometimes writes instead of words, e.g. "<no speech>{pause}": never shown
 TRANSCRIPT_MARKERS = re.compile(r"<\s*no speech\s*>|<\s*noise\s*>|\{\s*pause\s*\}", re.I)
-FOCUSED_MODES = ("learn", "test", "revise", "viva", "debate")   # modes that need a topic
+FOCUSED_MODES = ("learn", "test", "revise", "viva", "debate", "case")   # modes that need a topic
 REVISE_QUESTIONS = 2
 DEBATE_STYLES = {
     "tough": ("Tough opponent. Press hard on every weak spot, ask for proof every time, and concede almost nothing. "
@@ -59,13 +59,14 @@ TUTORS = {
 RESUME_SECONDS = 10 * 60   # how long a dropped call can be picked up again where it was
 _resumable: dict = {}      # token -> (expires_at, user_id, state): one entry per call that ended without the student ending it
 RESUME_FIELDS = ("asked_ids", "results", "current_question_id", "current_question", "mission_refreshed", "viva_id",
-                 "viva_question", "viva_answers", "debate_id", "debate_rounds")
+                 "viva_question", "viva_answers", "debate_id", "debate_rounds", "case_id")
 _BACKGROUND: set = set()   # tasks that outlive the call (holding them keeps them from being collected)
 WRAP_UP_SECONDS = 90   # the tutor is asked to close the lesson this long before the call is cut
 RECONNECTS = 1   # a dropped Gemini connection is retried once, invisibly, before the student is asked to reconnect
 # The browser maps these codes to friendly text in its own language; the message is the English fallback. Raw provider
 # text (exceptions, JSON) is logged on the server and never sent.
 ERROR_MESSAGES = {
+    "case_failed": "Could not write the case just now. Please try again in a minute.",
     "upstream_unavailable": "The voice connection was interrupted. Reconnect to carry on.",
     "quota": "Eklavya's voice service is very busy right now. Wait a minute and try again.",
     "not_configured": "Voice is not set up on this server yet.",
@@ -149,8 +150,14 @@ def debate_plan(topic_name: str, side: str, motion: str) -> str:
             .replace("{{SIDE}}", side).replace("{{MOTION}}", stated))
 
 
+def story_text(story: dict) -> str:
+    goals = "\n".join(f"{g['id']}. {g['text']}" for g in story["goals"])
+    return (f"You are {story['person']}. The student is {story.get('role') or 'helping you'}. You begin by saying: \"{story['opening']}\"\n"
+            "Facts you tell only when asked:\n" + "\n".join(f"- {f}" for f in story["facts"]) + f"\nGoals (secret):\n{goals}")
+
+
 def build_system_prompt(language: str, topics: list, mode: str = "free", focus_topic: Optional[dict] = None,
-                        debate: Optional[dict] = None, tutor: str = "mentor", student_note: str = "") -> str:
+                        debate: Optional[dict] = None, tutor: str = "mentor", student_note: str = "", story: Optional[dict] = None) -> str:
     persona = "persona_eklavya.md"
     plan = ""
     if focus_topic and mode in ("learn", "test"):
@@ -159,12 +166,14 @@ def build_system_prompt(language: str, topics: list, mode: str = "free", focus_t
         plan = session_plan(mode, focus_topic["topic_name"], REVISE_QUESTIONS)
     elif focus_topic and mode == "viva":
         persona, plan = "persona_examiner.md", viva_plan(focus_topic["topic_name"])
+    elif focus_topic and mode == "case" and story:
+        persona = "persona_case.md"
     elif focus_topic and mode == "debate" and debate:
         persona = "persona_debater.md"
         plan = debate_plan(focus_topic["topic_name"], debate["side"], debate["motion"]) + debate_scoring_rules()
     style = DEBATE_STYLES.get((debate or {}).get("style"), DEBATE_STYLES["tough"])
     rules = prompts.load("language_rules.md").replace("{{LANGUAGE_RULE}}", LANGUAGE_RULES.get(language, LANGUAGE_RULES["hinglish"]))
-    return (prompts.load(persona).replace("{{LANGUAGE}}", LANGUAGE_NAMES.get(language, LANGUAGE_NAMES["hinglish"]))
+    return (prompts.load(persona).replace("{{STORY}}", story_text(story) if story else "").replace("{{LANGUAGE}}", LANGUAGE_NAMES.get(language, LANGUAGE_NAMES["hinglish"]))
             .replace("{{TOPICS}}", ", ".join(t["topic_name"] for t in topics) or "none yet: the student has not added notes, so just have a normal conversation and answer from your own knowledge")
             .replace("{{STYLE}}", style)
             .replace("{{SESSION_PLAN}}", plan)
@@ -199,6 +208,8 @@ def opening_message(language: str, mode: str, focus_topic: Optional[dict], about
     if focus_topic and mode == "revise":
         return (f'[Quick revision of "{focus_topic["topic_name"]}". Say one short line in {lang}, then call search_notes and '
                 f'show_board right away and give the recap, all in {lang}.]')
+    if focus_topic and mode == "case":
+        return f'[The case begins now. In {lang}, stay in character and say your opening line, then wait.]'
     if focus_topic and mode == "viva":
         return (f'[The student is ready for a viva on "{focus_topic["topic_name"]}". Greet them as the examiner in one line in '
                 f'{lang} and begin.]')
@@ -291,7 +302,7 @@ async def default_connect(system_prompt: str, tools=None, voice: Optional[str] =
 class LiveTutorSession:
     def __init__(self, ws: WebSocket, user_id: int, language: str, document_id: Optional[int],
                  topics: list, connect=None, mode: str = "free", focus_topic: Optional[dict] = None,
-                 debate: Optional[dict] = None, tutor: str = "mentor", about: str = ""):
+                 debate: Optional[dict] = None, tutor: str = "mentor", about: str = "", case: Optional[dict] = None):
         self.ws, self.user_id, self.language = ws, user_id, language
         self.about = about   # "week": a talk about the student's study week
         self.tutor = tutor if tutor in TUTORS else "mentor"
@@ -301,6 +312,10 @@ class LiveTutorSession:
         self.ctx = ToolContext(user_id=user_id, document_id=document_id, emit=self.emit, topics=topics,
                                focus_topic_id=focus_topic["id"] if focus_topic else None, mode=mode, debate=debate,
                                test_total=REVISE_QUESTIONS if mode == "revise" else 3)
+        self.case = case   # the case row, in case mode
+        self.said: list = []   # every finished turn of the student, for the case's proof
+        self.ctx.case_id = case["id"] if case else None
+        self.ctx.heard = lambda: " ".join([*self.said, self.user_buf])
         self.user_buf, self.tutor_buf = "", ""
         self.shown = {"user": False, "tutor": False}   # a partial bubble for this role is on screen and needs a final
         self.turns = 0
@@ -364,6 +379,8 @@ class LiveTutorSession:
             if text and not typed and (self.user_turn_echo or self._heard_is_echo(text)):
                 text = ""   # the tutor's own voice (or one word right after it): not the student, so not shown, saved or counted
             self.user_turn_echo = False
+            if text and self.mode == "case":
+                self.said.append(text)
         else:
             self.tutor_buf = ""
             if text:
@@ -582,7 +599,8 @@ class LiveTutorSession:
 
     async def _connected(self, resume: bool):
         """One connection to Gemini, from handshake to the end of the call (or until it drops, which raises)."""
-        prompt = build_system_prompt(self.language, self.topics, self.mode, self.focus_topic, self.debate, self.tutor, self.student_note)
+        prompt = build_system_prompt(self.language, self.topics, self.mode, self.focus_topic, self.debate, self.tutor, self.student_note,
+                                     db.loads(self.case["story"], {}) if self.case else None)
         resume = resume or self.resumed
         async with self.connect(prompt, tools_for(self.mode), voice=voice_for(self.tutor)) as session:
             if resume:
@@ -597,6 +615,11 @@ class LiveTutorSession:
                     await self.emit({"type": "phase", "phase": "debate", "topic": self.focus_topic["topic_name"],
                                      "side": self.debate["side"], "motion": self.debate["motion"],
                                      "style": self.debate.get("style", "tough")})
+                elif self.case:
+                    story = db.loads(self.case["story"], {})
+                    await self.emit({"type": "phase", "phase": "case", "topic": self.focus_topic["topic_name"]})
+                    await self.emit({"type": "case_start", "person": story["person"], "role": story["role"], "opening": story["opening"],
+                                     "total": len(story["goals"])})
                 elif self.focus_topic and self.mode in ("viva", "revise"):
                     await self.emit({"type": "phase", "phase": self.mode, "topic": self.focus_topic["topic_name"]})
                 await session.send_realtime_input(text=opening_message(self.language, self.mode, self.focus_topic, self.about))

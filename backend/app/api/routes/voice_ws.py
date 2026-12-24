@@ -22,7 +22,8 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app import auth, db
-from app.agents import quiz
+from app.errors import AppError
+from app.agents import cases, quiz
 from app.ai import live
 from app.api.limits import caller
 from app.errors import RateLimitedError
@@ -104,10 +105,21 @@ async def voice(ws: WebSocket, user_id: int = auth.CurrentUser, lang: str = "hin
               "style": style if style in live.DEBATE_STYLES else "tough"} if mode == "debate" else None
     if focus and mode in ("learn", "test", "revise"):   # write the test questions while the lesson runs, so the test starts without a pause
         prefetch = asyncio.create_task(asyncio.to_thread(quiz.warm_up, focus["id"]))   # noqa: F841 - kept referenced until done
+    saved = live.take_resume(resume, user_id)
+    case = None
+    if focus and mode == "case":   # the story is written before the call starts; a picked-up call keeps its story
+        try:
+            if saved and saved.get("case_id"):
+                case = await asyncio.to_thread(cases.own, user_id, saved["case_id"])
+            else:
+                case = await asyncio.to_thread(cases.make, user_id, focus["id"])
+        except AppError:
+            await ws.send_json({"type": "error", "code": "case_failed", "retryable": False, "message": live.ERROR_MESSAGES["case_failed"]})
+            await ws.close()
+            return
     session = live.LiveTutorSession(ws, user_id, lang.lower(), focus["document_id"] if focus else None, topics,
                                     connect=live.default_connect, mode=mode if focus else "free", focus_topic=focus, debate=debate, tutor=tutor,
-                                    about="week" if about == "week" else "")
-    saved = live.take_resume(resume, user_id)
+                                    about="week" if about == "week" else "", case=case)
     if saved:   # the browser's connection dropped and it is back: carry on where the call was
         session.restore(saved)
     await session.run()

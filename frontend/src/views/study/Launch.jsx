@@ -1,4 +1,4 @@
-// The Study room's way in: a ring of your topics you can drag or turn with the arrow keys, and six ways to study.
+// The Study room's way in: a ring of your topics you can drag or turn with the arrow keys, and the ways to study.
 // The ring turns every frame, so its animation writes styles straight to the buttons through refs instead of re-rendering React.
 import { useEffect, useRef } from 'react';
 import { notes, session, showView, startMode } from '../../core.js';
@@ -8,8 +8,13 @@ import { angleToFront, easeAngle, frontIndex, helpLine, orbitPositions, orbitRad
 import { MASTERY_HELP } from '../../../js/lib/progress-text.js';
 import { SESSION_MODE } from '../../../js/lib/protocol.js';
 import { openWritten } from '../../ui/WrittenPractice.jsx';
+import { openTwin } from '../../ui/TwinPaper.jsx';
+import { openCase } from '../../ui/CaseTalk.jsx';
 
-const MODES = ['learn', 'test', 'revise', 'viva', 'debate', 'free'];
+// Nine ways to study, in three groups. 'written', 'twin' and 'case' open their own window.
+const GROUPS = [['pg.groupLearn', ['learn', 'revise', 'free']], ['pg.groupTest', ['test', 'viva', 'written', 'debate']], ['pg.groupOwn', ['twin', 'case']]];
+const WINDOWS = { written: openWritten, twin: openTwin, case: openCase };
+const TEXT_KEYS = { written: ['wr.title', 'wr.writtenText', 'wr.writtenTag'], twin: ['tw.title', 'tw.text', 'tw.tag'], case: ['cs.title', 'cs.text', 'cs.tag'] };
 
 function Orbit({ topics, selected }) {
   const host = useRef(null);
@@ -118,15 +123,24 @@ export function Launch() {
       <Orbit topics={topics} selected={selected} />
       <div className="section"><div><span className="mono">{t('pg.wayIn')}</span><h2 className="section-title">{t('pg.help')}</h2></div></div>
       <p className="studyfor mono" id="studyFor" role="status" title={MASTERY_HELP}>{helpLine({ selectedName: chosen?.topic_name, weakestName: topics[0]?.topic_name })}</p>
-      <div className="modes" id="modes">
-        {MODES.map((mode) => (
-          <button key={mode} className={`mode${mode === 'learn' ? ' feat' : ''}`} type="button" data-mode={mode} onClick={() => start(mode)}>
-            <span className="serif-sm">{t(`pg.${mode}`)}</span><p>{t(`pg.${mode}Text`)}</p><span className="mono">{t(`pg.${mode}Tag`)}</span>
-          </button>
+      <div id="modes">
+        {GROUPS.map(([heading, modes]) => (
+          <div key={heading} role="group" aria-label={t(heading)}>
+            <h3 className="mono modes-group">{t(heading)}</h3>
+            <div className="modes">
+              {modes.map((mode) => {
+                const [name, text, tag] = TEXT_KEYS[mode] ?? [`pg.${mode}`, `pg.${mode}Text`, `pg.${mode}Tag`];
+                const open = WINDOWS[mode];
+                return (
+                  <button key={mode} className={`mode${mode === 'learn' ? ' feat' : ''}`} type="button" data-mode={mode} disabled={Boolean(open) && !topics.length}
+                    onClick={() => (open ? open({ topicId: selected ?? topics[0]?.topic_id }) : start(mode))}>
+                    <span className="serif-sm">{t(name)}</span><p>{t(text)}</p><span className="mono">{t(tag)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
-        <button className="mode" type="button" data-mode="written" disabled={!topics.length} onClick={() => openWritten({ topicId: selected ?? topics[0]?.topic_id })}>
-          <span className="serif-sm">{t('wr.title')}</span><p>{t('wr.writtenText')}</p><span className="mono">{t('wr.writtenTag')}</span>
-        </button>
       </div>
     </div>
   );

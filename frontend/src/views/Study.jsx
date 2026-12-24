@@ -8,7 +8,7 @@ import { VOICE_WAIT_MS } from '../../js/lib/voice-wait.js';
 import { Launch } from './study/Launch.jsx';
 import { Lessons, MinutesLeft } from './study/Lessons.jsx';
 import { Stage } from './study/Stage.jsx';
-import { DebateScore, QuizCard, SummaryCard, TopicHeader, VivaCard, Whiteboard } from './study/Cards.jsx';
+import { CaseCard, DebateScore, QuizCard, SummaryCard, TopicHeader, VivaCard, Whiteboard } from './study/Cards.jsx';
 import { Convo } from './study/Convo.jsx';
 import { MissionCard } from './progress/lists.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -68,7 +68,7 @@ export default function Study() {
   const sessionState = useSelector((s) => s.session);
   const previous = useRef({ question: null, result: null, summary: null, boardIndex: -1, viva: null, verdict: null, debateScore: null });
   const working = isWorking({ active: status !== 'idle', question: sessionState.question, boards: sessionState.boards, summary: sessionState.summary,
-    viva: sessionState.viva, debateScores: sessionState.debateScores, verdict: sessionState.verdict });
+    viva: sessionState.viva ?? sessionState.case, debateScores: sessionState.debateScores, verdict: sessionState.verdict });
 
   useEffect(() => {   // whatever just appeared is scrolled into view
     const next = { question: sessionState.question, result: sessionState.result, summary: sessionState.summary, boardIndex: sessionState.boardIndex,
@@ -104,6 +104,7 @@ export default function Study() {
           <Stage />
           <Whiteboard />
           <VivaCard />
+          <CaseCard />
           <DebateScore />
           <QuizCard />
           <SummaryCard />

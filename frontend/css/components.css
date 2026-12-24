@@ -551,3 +551,19 @@
 .cram-sheet { border: 1px solid var(--line); border-radius: 12px; padding: var(--s-3); }
 .cram-sheet h4 { margin: var(--s-2) 0 0; font-size: var(--text-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
 .ask-scope { display: grid; gap: var(--s-1); max-width: 24rem; margin-bottom: var(--s-2); font-size: var(--text-sm); }
+
+/* My Twin and Real case */
+.modes-group { margin: var(--s-4) 0 0; }
+.tw-lines { display: grid; gap: var(--s-2); padding-left: 1.25rem; list-style: decimal; }
+.tw-line { width: 100%; text-align: left; min-height: 44px; padding: var(--s-2) var(--s-3); border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
+.tw-line:disabled { cursor: default; opacity: 1; }
+.tw-line[aria-pressed="true"], .tw-line.is-read { border-color: var(--accent-fill); border-width: 2px; }
+.tw-line.is-wrong { background: var(--bad-soft); text-decoration: line-through; }
+.tw-fix { margin: var(--s-1) 0 0; color: var(--ok-text); }
+.tw-stop { min-height: 56px; width: 100%; }
+.say-box { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+.say-box textarea { width: 100%; box-sizing: border-box; }
+.case-chat { display: grid; gap: var(--s-2); max-height: 40vh; overflow: auto; }
+.case-chat p { margin: 0; padding: var(--s-2) var(--s-3); border-radius: 12px; max-width: 85%; }
+.case-them { justify-self: start; background: var(--surface-2); }
+.case-me { justify-self: end; background: var(--ok-soft); }

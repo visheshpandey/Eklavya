@@ -10,6 +10,7 @@ export const SERVER_EVENT = Object.freeze({
   TRANSCRIPT: 'transcript', EMOTION: 'emotion', PHASE: 'phase', QUIZ_QUESTION: 'quiz_question',
   TEST_SUMMARY: 'test_summary', MASTERY: 'mastery', MISSION: 'mission',
   BOARD: 'board', CARE: 'care', VIVA_QUESTION: 'viva_question', VIVA_MARK: 'viva_mark', VIVA_REPORT: 'viva_report',
+  CASE_START: 'case_start', CASE_GOAL: 'case_goal', CASE_REPORT: 'case_report',
   DEBATE_SCORE: 'debate_score', DEBATE_VERDICT: 'debate_verdict',
   INTERRUPTED: 'interrupted', TURN_COMPLETE: 'turn_complete', ERROR: 'error',
   SESSION: 'session', RECONNECTING: 'reconnecting',
@@ -18,7 +19,7 @@ export const SERVER_EVENT = Object.freeze({
 
 /** What the tutor does when a session starts. REVISE: 5-minute spaced revision. VIVA: oral exam with marks.
  * DEBATE: the student argues against the tutor on a topic. */
-export const SESSION_MODE = Object.freeze({ FREE: 'free', LEARN: 'learn', TEST: 'test', REVISE: 'revise', VIVA: 'viva', DEBATE: 'debate' });
+export const SESSION_MODE = Object.freeze({ FREE: 'free', LEARN: 'learn', TEST: 'test', REVISE: 'revise', VIVA: 'viva', DEBATE: 'debate', CASE: 'case' });
 
 /** Tutor languages (the selector in the top bar); the interface itself is shown in English or Hindi. */
 export const LANGUAGES = Object.freeze({ HINGLISH: 'hinglish', ENGLISH: 'english', HINDI: 'hindi' });
