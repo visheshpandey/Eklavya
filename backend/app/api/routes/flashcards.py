@@ -7,7 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.agents import flashcards
 from app.api.limits import limited
-from app.api.schemas import FlashcardReviewRequest, FlashcardsRequest
+from app.api.schemas import CardSides, FlashcardReviewRequest, FlashcardsRequest, NewCard
 from app.services.progress_data import local_today
 
 router = APIRouter()
@@ -37,3 +37,18 @@ def review(card_id: int, req: FlashcardReviewRequest, user_id: int = auth.Curren
 @router.post("/api/flashcards/reset")
 def reset(user_id: int = auth.CurrentUser):
     return flashcards.reset_deck(user_id, local_today())
+
+
+@router.post("/api/flashcards")
+def add_card(req: NewCard, user_id: int = auth.CurrentUser):
+    return {"cards": flashcards.add_card(user_id, req.topic_id, req.front, req.back)}
+
+
+@router.put("/api/flashcards/{card_id}")
+def edit_card(card_id: int, req: CardSides, user_id: int = auth.CurrentUser):
+    return {"cards": flashcards.edit_card(user_id, card_id, req.front, req.back)}
+
+
+@router.delete("/api/flashcards/{card_id}")
+def delete_card(card_id: int, user_id: int = auth.CurrentUser):
+    return {"cards": flashcards.delete_card(user_id, card_id)}

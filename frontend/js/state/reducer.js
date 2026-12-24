@@ -24,7 +24,7 @@ const emptySession = () => ({
 
 export const MAX_BOARDS = 12;
 
-export const VIEWS = Object.freeze({ TODAY: 'today', LIBRARY: 'library', STUDY: 'study', PROGRESS: 'progress', ASK: 'ask', GROUPS: 'groups', FLASHCARDS: 'flashcards' });
+export const VIEWS = Object.freeze({ TODAY: 'today', LIBRARY: 'library', STUDY: 'study', PROGRESS: 'progress', ASK: 'ask', GROUPS: 'groups', FLASHCARDS: 'flashcards', SETTINGS: 'settings' });
 export const THEMES = Object.freeze({ SYSTEM: 'system', LIGHT: 'light', DARK: 'dark' });
 
 const initialUi = () => ({

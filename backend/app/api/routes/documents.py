@@ -5,11 +5,11 @@ from fastapi.concurrency import run_in_threadpool
 
 from app import auth
 from app.agents.document_intelligence import ingest_document
-from app.api.schemas import LinkRequest
+from app.api.schemas import LinkRequest, Rename
 from app.config import settings
 from app.domain.pdf import Page
 from app.errors import BadRequestError, PayloadTooLargeError
-from app.services.documents import delete_document
+from app.services.documents import delete_document, rename_document
 from app.services.file_reader import read_upload
 from app.services.links import notes_from_link
 
@@ -50,3 +50,8 @@ def remove_document(document_id: int, user_id: int = auth.CurrentUser):
 async def import_link(req: LinkRequest, user_id: int = auth.CurrentUser):
     name, content = await run_in_threadpool(notes_from_link, req.url)   # fetching and Gemini both block
     return await run_in_threadpool(lambda: ingest_document(user_id, name, content, url=req.url, subject_id=req.subject_id))
+
+
+@router.put("/api/documents/{document_id}")
+def rename(document_id: int, req: Rename, user_id: int = auth.CurrentUser):
+    return {"id": document_id, "name": rename_document(user_id, document_id, req.name)}

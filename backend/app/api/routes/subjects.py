@@ -61,9 +61,19 @@ def move_document(document_id: int, req: DocumentSubject, user_id: int = auth.Cu
     return subjects.overview(user_id)
 
 
+@router.get("/api/profile")
+def get_profile(user_id: int = auth.CurrentUser):
+    row = db.one("SELECT name, email, course, semester, guest_since FROM users WHERE id = ?", (user_id,)) or {}
+    guest = bool(row.get("guest_since")) or not row.get("email")
+    return {"name": "" if guest and row.get("name") in ("Guest", "Demo student") else row.get("name") or "", "email": row.get("email"),
+            "course": row.get("course") or "", "semester": row.get("semester") or "", "guest": guest}
+
+
 @router.put("/api/profile")
 def set_profile(req: ProfileChange, user_id: int = auth.CurrentUser):
     subjects.set_profile(user_id, req.course, req.semester)
+    if req.name is not None and req.name.strip():
+        db.execute("UPDATE users SET name = ? WHERE id = ?", (" ".join(req.name.split())[:60], user_id))
     if req.minutes_per_day is not None:
         db.execute("UPDATE users SET daily_study_minutes = ? WHERE id = ?", (req.minutes_per_day, user_id))
     return {"plan": study_plan.get_plan(user_id), **subjects.overview(user_id)}

@@ -88,6 +88,12 @@ export function createHomeController({ store, backend, notifier, userId, onMaste
       store.dispatch(actions.flashcardsLoaded({ topicId, cards }));
       await loadToday();   // new cards are due now: Today's "cards to review" count follows
     }),
+    /** The student writes, fixes or deletes a card. Resolves true when it was saved. */
+    changeCard: (topicId, task) => guarded(async () => {
+      const { cards } = await task(backend);
+      store.dispatch(actions.flashcardsLoaded({ topicId, cards }));
+      await loadToday();
+    }),
     /** The cards due today across all topics (review mode). An empty list on failure, with the error shown. */
     dueCards: async () => {
       try {

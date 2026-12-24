@@ -36,7 +36,7 @@ export { notes, session, backend, actions };
 // sound (page turns, "Listen") and the little cross-screen requests that a button on one screen makes of another
 import { createSound, loadSound } from '../js/lib/sound.js';
 export const sound = createSound({ on: loadSound() });
-export const bus = { mockRound: false, askQuestion: null, mapTopic: null, mockExam: false };   // set by "Start a mock round" on Progress; the Flashcards screen picks it up when it opens
+export const bus = { mockRound: false, askQuestion: null, mapTopic: null, mockExam: false, openDeck: null, doubtQuery: null };   // set by "Start a mock round" on Progress; the Flashcards screen picks it up when it opens
 export const showView = (view) => store.dispatch(actions.viewChanged(view));
 export const requestMockRound = () => { bus.mockRound = true; showView('flashcards'); document.dispatchEvent(new CustomEvent('eklavya:mock-round')); };
 

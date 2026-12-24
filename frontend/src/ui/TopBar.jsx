@@ -3,7 +3,7 @@ import { notifier, sound } from '../core.js';
 import { saveSound } from '../../js/lib/sound.js';
 import { createInstaller } from '../../js/lib/install.js';
 import { isLite, setLite } from '../../js/motion/env.js';
-import { actions, store } from '../core.js';
+import { actions, showView, store } from '../core.js';
 import { useSelector, useT } from '../hooks.js';
 import { selectLanguage, selectTheme, selectToday, selectView } from '../../js/state/selectors.js';
 import { applyTheme, nextTheme, saveTheme } from '../../js/lib/theme.js';
@@ -35,6 +35,11 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
   const days = today?.streak ?? 0;
   const week = today?.week ?? Array(7).fill(false);
 
+  useEffect(() => {   // the settings page shows the same choices: each follows the other
+    const same = () => { setTutor(loadTutor()); setSoundOn(sound.isOn()); };
+    document.addEventListener('eklavya:prefs', same);
+    return () => document.removeEventListener('eklavya:prefs', same);
+  }, []);
   useEffect(() => { applyTheme(theme); saveTheme(theme); }, [theme]);
   useEffect(() => { saveLanguage(language); }, [language]);
   useEffect(() => { setMenu(false); setStreak(false); }, [view]);
@@ -49,7 +54,7 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', esc); };
   }, []);
 
-  const crumb = t(TABS.find((tab) => tab.view === view)?.label ?? 'tab.today');
+  const crumb = t(view === 'settings' ? 'set.title' : TABS.find((tab) => tab.view === view)?.label ?? 'tab.today');
   return (
     <>
       <header className="top">
@@ -63,9 +68,9 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
             <option value="hindi" lang="hi">हिन्दी</option>
           </select>
           <div id="topMenu" className={`topmenu${menu ? ' open' : ''}`} role="group" aria-label="Settings">
-            <button className="btn btn-secondary" id="soundBtn" type="button" aria-pressed={soundOn} onClick={() => { sound.set(!soundOn); saveSound(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.pageTurn(); }}><span className="sound-label">{t(soundOn ? 'top.soundOn' : 'top.soundOff')}</span></button>
+            <button className="btn btn-secondary" id="soundBtn" type="button" aria-pressed={soundOn} onClick={() => { sound.set(!soundOn); saveSound(!soundOn); setSoundOn(!soundOn); if (!soundOn) sound.pageTurn(); document.dispatchEvent(new CustomEvent('eklavya:prefs')); }}><span className="sound-label">{t(soundOn ? 'top.soundOn' : 'top.soundOff')}</span></button>
             <label className="menu-label" htmlFor="tutor">{t('pg.tutorPersona')}</label>
-            <select id="tutor" className="select" value={tutor} onChange={(event) => { setTutor(event.target.value); saveTutor(event.target.value); }}>
+            <select id="tutor" className="select" value={tutor} onChange={(event) => { setTutor(event.target.value); saveTutor(event.target.value); document.dispatchEvent(new CustomEvent('eklavya:prefs')); }}>
               <option value="mentor">{t('pg.mentor')}</option>
               <option value="senior">{t('pg.senior')}</option>
             </select>
@@ -75,6 +80,9 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
               <Icon name={THEME_ICON[theme]} />
             </button>
             <hr className="menu-rule" />
+            <button className="menu-item" type="button" id="menuSettings" onClick={() => { setMenu(false); showView('settings'); }}>{t('set.all')}</button>
+            <a className="menu-item" href="/help.html" target="_blank" rel="noopener">{t('set.help')}</a>
+            <a className="menu-item" href="/terms.html" target="_blank" rel="noopener">{t('set.terms')}</a>
             {installable && <button className="menu-item" type="button" onClick={async () => { setMenu(false); if (await installer.current.install() === 'accepted') notifier.success('Eklavya is on your home screen.'); }}>{t('pg.install')}</button>}
             <button className="menu-item" type="button" onClick={() => { setMenu(false); onTour(); }}>{t('pg.tour')}</button>
             <button className="menu-item" type="button" onClick={() => { setLite(!isLite()); location.reload(); }}>{t(isLite() ? 'top.liteOn' : 'top.liteOff')}</button>

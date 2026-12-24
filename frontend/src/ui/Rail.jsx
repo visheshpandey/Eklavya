@@ -3,6 +3,8 @@ import { selectToday } from '../../js/state/selectors.js';
 import { plainCount } from '../../js/lib/progress-text.js';
 import { streakNote } from '../../js/lib/streak.js';
 import { getUser, isSignedIn } from '../../js/lib/session.js';
+import { showView } from '../core.js';
+import { Icon } from './Icon.jsx';
 import { initialOf } from '../../js/lib/greeting.js';
 import { Tabs } from './Tabs.jsx';
 
@@ -29,6 +31,7 @@ export function Rail({ onAccount }) {
           {week.map((on, i) => <i key={i} className={on ? 'on' : undefined} />)}
         </div>
       </div>
+      <button className="btn btn-quiet btn-sm rail-settings" type="button" onClick={() => showView('settings')}><Icon name="user" size={16} />{t('set.title')}</button>
       <button className="me" type="button" onClick={onAccount}>
         <span className="av" aria-hidden="true">{initialOf(signedIn ? me?.name : '')}</span>
         <span><b>{signedIn ? (me?.name || t('rail.account')) : t('top.signIn')}</b><small>{signedIn ? (me?.email ?? t('rail.signedIn')) : t('rail.guest')}</small></span>

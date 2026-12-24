@@ -6,7 +6,7 @@ from app import db
 from app.agents.logger import log_agent
 from app.ai.gemini import extract_list, llm_json
 from app.domain import retrieval
-from app.errors import LLMError, NotFoundError
+from app.errors import BadRequestError, LLMError, NotFoundError
 from app.services import access, study_time
 
 SYSTEM = "You write short, exam-useful flashcards from study notes. Respond with valid JSON only."
@@ -20,7 +20,7 @@ def _clean(text) -> str:
 
 
 def generate(user_id: int, topic_id: int):
-    """Replace the topic's note cards with fresh ones; add a card per mistake. Returns the topic's cards."""
+    """Replace the topic's note and mistake cards with fresh ones; cards the student wrote or fixed stay. Returns the topic's cards."""
     topic = access.own_topic(user_id, topic_id)   # cards are made from the notes: only the student's own
     passages = retrieval.retrieve(topic["document_id"], topic["topic_name"], k=4)
     context = "\n\n".join(p["text"] for p in passages)
@@ -38,9 +38,11 @@ def generate(user_id: int, topic_id: int):
     if not cards:
         raise LLMError("Gemini did not return usable flashcards.")
 
-    mistakes = mistake_cards(user_id, topic_id)
+    own = {r["front"].lower() for r in db.query("SELECT front FROM flashcards WHERE user_id = ? AND topic_id = ? AND source = 'own'", (user_id, topic_id))}
+    cards = [c for c in cards if c[0].lower() not in own]
+    mistakes = [c for c in mistake_cards(user_id, topic_id) if _clean(c[0]).lower() not in own]   # a mistake card the student fixed stays fixed
     with db.get_conn() as conn:
-        conn.execute("DELETE FROM flashcards WHERE user_id = ? AND topic_id = ?", (user_id, topic_id))
+        conn.execute("DELETE FROM flashcards WHERE user_id = ? AND topic_id = ? AND COALESCE(source, 'notes') != 'own'", (user_id, topic_id))
         conn.executemany("INSERT INTO flashcards (user_id, topic_id, front, back, source) VALUES (?, ?, ?, ?, 'notes')",
                          [(user_id, topic_id, f, b) for f, b in cards])
         conn.executemany("INSERT INTO flashcards (user_id, topic_id, front, back, source) VALUES (?, ?, ?, ?, 'mistake')",
@@ -118,3 +120,44 @@ def review(user_id: int, card_id: int, knew: bool, today: date, hard: bool = Fal
         from app.services import mastery_log
         result["mastery"] = mastery_log.apply_card(user_id, card["topic_id"], "known" if knew else "hard" if hard else "again")
     return result
+
+
+# ---------------------------------------------------------------- the student's own cards
+MAX_CARDS = 3000
+
+
+def _sides(front, back) -> tuple:
+    front, back = _clean(front), _clean(back)
+    if not front or not back:
+        raise BadRequestError("A card needs a question and an answer.")
+    return front, back
+
+
+def _card(user_id: int, card_id: int) -> dict:
+    card = db.one("SELECT id, topic_id FROM flashcards WHERE id = ? AND user_id = ?", (card_id, user_id))
+    if not card:
+        raise NotFoundError("Unknown flashcard")
+    return card
+
+
+def add_card(user_id: int, topic_id: int, front: str, back: str) -> list:
+    access.own_topic(user_id, topic_id)
+    front, back = _sides(front, back)
+    if db.one("SELECT COUNT(*) AS n FROM flashcards WHERE user_id = ?", (user_id,))["n"] >= MAX_CARDS:
+        raise BadRequestError("That is the most cards one student can keep. Delete some first.")
+    db.execute("INSERT INTO flashcards (user_id, topic_id, front, back, source) VALUES (?, ?, ?, ?, 'own')", (user_id, topic_id, front, back))
+    return cards_for(user_id, topic_id)
+
+
+def edit_card(user_id: int, card_id: int, front: str, back: str) -> list:
+    """A card the student fixed becomes their own, so making cards again does not undo the fix."""
+    card = _card(user_id, card_id)
+    front, back = _sides(front, back)
+    db.execute("UPDATE flashcards SET front = ?, back = ?, source = 'own' WHERE id = ?", (front, back, card_id))
+    return cards_for(user_id, card["topic_id"])
+
+
+def delete_card(user_id: int, card_id: int) -> list:
+    card = _card(user_id, card_id)
+    db.execute("DELETE FROM flashcards WHERE id = ?", (card_id,))
+    return cards_for(user_id, card["topic_id"])

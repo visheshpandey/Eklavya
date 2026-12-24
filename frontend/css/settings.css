@@ -1,0 +1,24 @@
+/* The settings page, and editing your own cards, files and topics. */
+.settings .block { display: grid; gap: 12px; justify-items: start; }
+.settings h2 { margin: 0; font-size: 20px; }
+.set-stack { display: grid; gap: 12px; width: 100%; max-width: 420px; justify-items: stretch; }
+.set-stack > .btn { justify-self: start; }
+.set-erase { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-erase p { flex-basis: 100%; margin: 0; }
+.set-links { display: flex; flex-wrap: wrap; gap: 18px; }
+.set-links a { color: var(--accent-text); }
+.rail-settings { justify-content: flex-start; }
+
+.card-form { display: grid; gap: 8px; }
+.card-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.card-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.card-row > .card-form { flex: 1; }
+.card-row-text { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.card-row-text span { color: var(--ink-2); }
+.card-row-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.doc-editing { display: grid; gap: 8px; padding: 8px 0; }
+.name-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.name-row .field { flex: 1 1 180px; min-width: 0; }
+.name-confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.name-confirm p { flex-basis: 100%; margin: 0; }

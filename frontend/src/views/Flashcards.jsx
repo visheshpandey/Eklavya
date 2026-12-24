@@ -53,6 +53,7 @@ function Summary({ summary, mock, boxes, onMistakes, onDone }) {
 }
 
 function Review({ onNeedNotes }) {
+  const { t } = useT();
   const due = useSelector(dueCount);
   const counted = useSelector(selectToday);   // no Today data yet (offline): count the cards in hand instead of showing 0
   const [s, set] = useReducer((state, patch) => ({ ...state, ...(typeof patch === 'function' ? patch(state) : patch) }), {
@@ -85,7 +86,9 @@ function Review({ onNeedNotes }) {
     document.addEventListener('eklavya:mock-round', startMock);
     const reset = () => { set({ mock: false, summary: null }); refresh(); };
     document.addEventListener('eklavya:deck-reset', reset);
-    return () => { document.removeEventListener('eklavya:mock-round', startMock); document.removeEventListener('eklavya:deck-reset', reset); };
+    const changed = () => { refresh(); };   // a card was written, fixed or deleted in the decks below
+    document.addEventListener('eklavya:deck-changed', changed);
+    return () => { document.removeEventListener('eklavya:mock-round', startMock); document.removeEventListener('eklavya:deck-reset', reset); document.removeEventListener('eklavya:deck-changed', changed); };
   }, [refresh, startMock]);
 
   const card = s.queue[0] ?? null;
@@ -182,7 +185,7 @@ function Review({ onNeedNotes }) {
         <div className="fc-float"><div className="flip">
           <button className={`card3${s.flipped ? ' flipped' : ''}`} type="button" id="fcard" onClick={flip}
             aria-label={s.flipped ? 'Showing the answer. Flip back.' : 'Flip the card to see the answer'}>
-            <span className="face"><span className="mono">{card.source === 'mistake' ? 'From a mistake' : 'Question'}</span><Markdown as="span" inline className={`q${long(card.front)}`} text={card.front} /><span className="mono">Space or click to flip</span></span>
+            <span className="face"><span className="mono">{card.source === 'mistake' ? 'From a mistake' : card.source === 'own' ? t('card.yours') : 'Question'}</span><Markdown as="span" inline className={`q${long(card.front)}`} text={card.front} /><span className="mono">Space or click to flip</span></span>
             <span className="face back"><span className="mono">Answer</span><Markdown as="span" inline className={`q${long(card.back)}`} text={card.back} /><span className="mono">Rate it with 1, 2 or 3</span></span>
           </button>
         </div></div>
@@ -202,6 +205,48 @@ function Review({ onNeedNotes }) {
   );
 }
 
+/** Write a new card, or fix one. */
+function CardForm({ card, onSave, onCancel }) {
+  const { t } = useT();
+  const [front, setFront] = useState(card?.front ?? '');
+  const [back, setBack] = useState(card?.back ?? '');
+  const [busy, setBusy] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!front.trim() || !back.trim()) return;
+    setBusy(true);
+    const saved = await onSave(front, back);
+    setBusy(false);
+    if (saved && !card) { setFront(''); setBack(''); }   // ready for the next card
+  };
+  return (
+    <form className="card-form" onSubmit={submit}>
+      <label className="auth-field"><span>{t('card.front')}</span><textarea className="field" rows={2} maxLength={300} required value={front} onChange={(e) => setFront(e.target.value)} /></label>
+      <label className="auth-field"><span>{t('card.back')}</span><textarea className="field" rows={3} maxLength={300} required value={back} onChange={(e) => setBack(e.target.value)} /></label>
+      <div className="card-row-acts">
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy}>{t('edit.save')}</button>
+        {onCancel && <button className="btn btn-secondary btn-sm" type="button" onClick={onCancel}>{t('lib.cancel')}</button>}
+      </div>
+    </form>
+  );
+}
+
+function CardRow({ card, onSave, onDelete }) {
+  const { t } = useT();
+  const [mode, setMode] = useState(null);   // null, 'edit' or 'delete'
+  if (mode === 'edit') return <li className="card-row"><CardForm card={card} onCancel={() => setMode(null)} onSave={async (front, back) => { const ok = await onSave(front, back); if (ok) setMode(null); return ok; }} /></li>;
+  return (
+    <li className="card-row">
+      <div className="card-row-text"><strong>{card.front}</strong><span>{card.back}</span></div>
+      <div className="card-row-acts">
+        {mode === 'delete'
+          ? <><button className="btn btn-danger btn-sm" type="button" onClick={onDelete}>{t('edit.yesDelete')}</button><button className="btn btn-secondary btn-sm" type="button" onClick={() => setMode(null)}>{t('lib.cancel')}</button></>
+          : <><button className="btn btn-quiet btn-sm" type="button" onClick={() => setMode('edit')}>{t('edit.edit')}</button><button className="btn btn-danger-quiet btn-sm" type="button" onClick={() => setMode('delete')}>{t('edit.delete')}</button></>}
+      </div>
+    </li>
+  );
+}
+
 /** Your decks: pick a topic, have Eklavya write cards from the notes, and see how many there are. */
 function Decks() {
   const { t } = useT();
@@ -212,14 +257,31 @@ function Decks() {
   const [busy, setBusy] = useState(false);
   const requested = useRef(null);
   const topics = dashboard?.mastery ?? [];
-  const id = chosen ?? selected ?? dashboard?.weak_topics?.[0]?.topic_id ?? null;
+  const id = chosen ?? selected ?? dashboard?.weak_topics?.[0]?.topic_id ?? topics[0]?.topic_id ?? null;   // the list shows the first topic, so that one is picked
 
   useEffect(() => { setChosen(null); }, [selected]);
+  useEffect(() => {   // a card picked in the search box: open its topic's deck
+    const show = () => {
+      if (bus.openDeck == null) return;
+      setChosen(bus.openDeck);
+      bus.openDeck = null;
+      const box = document.querySelector('.fc-decks');
+      if (box) { box.open = true; setTimeout(() => box.scrollIntoView({ block: 'start' }), 300); }
+    };
+    show();
+    document.addEventListener('eklavya:open-deck', show);
+    return () => document.removeEventListener('eklavya:open-deck', show);
+  }, []);
   useEffect(() => { if (id != null && deck.topicId !== id && requested.current !== id) { requested.current = id; home.loadFlashcards(id); } }, [id, deck.topicId]);
 
   if (!topics.length) return <div id="fcDecks" className="flashcards"><p className="empty">{t('cards.pick')}</p></div>;
   const cards = deck.topicId === id ? deck.cards : [];
   const mistakes = cards.filter((card) => card.source === 'mistake').length;
+  const change = async (task) => {
+    const saved = await home.changeCard(id, task);
+    if (saved) document.dispatchEvent(new CustomEvent('eklavya:deck-changed'));
+    return saved;
+  };
   const make = async () => { if (id == null) return; setBusy(true); await home.makeFlashcards(id); setBusy(false); };
   return (
     <div id="fcDecks" className="flashcards">
@@ -233,6 +295,18 @@ function Decks() {
       {cards.length === 0
         ? <p className="hint">{t('cards.empty')}</p>
         : <p className="hint" role="status">{`${cards.length} card${cards.length === 1 ? '' : 's'} in this topic${mistakes ? `, ${mistakes} from past mistakes` : ''}. They come up in your review session.`}</p>}
+      <details className="notes card-write">
+        <summary><span className="summary-text">{t('card.write')}</span><Icon name="caret-down" size={16} /></summary>
+        <div className="notes-body"><CardForm key={id} onSave={(front, back) => change((api) => api.addCard(id, front, back))} /></div>
+      </details>
+      {cards.length > 0 && (
+        <details className="notes card-list-box">
+          <summary><span className="summary-text">{t('card.all', { n: cards.length })}</span><Icon name="caret-down" size={16} /></summary>
+          <ul className="card-list">
+            {cards.map((card) => <CardRow key={card.id} card={card} onSave={(front, back) => change((api) => api.editCard(card.id, front, back))} onDelete={() => change((api) => api.deleteCard(card.id))} />)}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

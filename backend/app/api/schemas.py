@@ -113,7 +113,21 @@ class DocumentSubject(BaseModel):
     subject_id: int
 
 
+class CardSides(BaseModel):
+    front: str = Field(min_length=1, max_length=1000)
+    back: str = Field(min_length=1, max_length=1000)
+
+
+class NewCard(CardSides):
+    topic_id: int
+
+
+class Rename(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+
+
 class ProfileChange(BaseModel):
+    name: str | None = Field(default=None, max_length=60)
     course: str = Field(default="", max_length=60)
     semester: str = Field(default="", max_length=20)
     minutes_per_day: int | None = Field(default=None, ge=15, le=240)

@@ -91,6 +91,13 @@ export function createNotesController({ store, backend, notifier, userId, endSes
       notifier.info('Notes removed.');
     }),
 
+    /** Rename a file or a topic, or remove a topic: then the list and the open topic are read again. */
+    change: (task, removedTopic) => guarded(async () => {
+      await task(backend);
+      if (removedTopic != null && store.getState().selectedTopicId === removedTopic) { endSession(); store.dispatch(actions.notesReset()); }
+      await loadDashboard();
+    }),
+
     openTopic: (topicId) => guarded(async () => {
       store.dispatch(actions.topicSelected(topicId));
       store.dispatch(actions.topicLoaded(await backend.topic(topicId, userId)));

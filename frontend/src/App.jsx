@@ -31,6 +31,7 @@ const SECTIONS = {
   progress: lazy(() => import('./views/Progress.jsx')),
   flashcards: lazy(() => import('./views/Flashcards.jsx')),
   groups: lazy(() => import('./views/Groups.jsx')),
+  settings: lazy(() => import('./views/Settings.jsx')),
 };
 
 const validView = (name) => Object.values(VIEWS).includes(name);
@@ -67,6 +68,11 @@ export function App() {
     return () => { document.removeEventListener('eklavya:tour', start); clearTimeout(timer); };
   }, []);
   const openAccount = () => { if (signedIn) setAccount(true); else setAuth({ mode: 'login' }); };
+  useEffect(() => {   // the settings page asks for the account dialog
+    const open = () => openAccount();
+    document.addEventListener('eklavya:account', open);
+    return () => document.removeEventListener('eklavya:account', open);
+  }, []);
 
   // first load: the notes and dashboard, then the open address (#progress) wins over the default screen
   useEffect(() => {

@@ -1,6 +1,6 @@
 # Eklavya: end-to-end project guide
 
-Snapshot: **2026-12-21**, study timer and study record added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
+Snapshot: **2026-12-21**, study timer, study record and the Round 2 basics added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
 it is deployed and tested, how to run it, what state it is in, and what is still open. It links to the deeper documents where
 those already hold the detail (request and response shapes, voice protocol, product requirements).
 
@@ -38,15 +38,18 @@ embeddings). There is no fallback model and no canned content: if Gemini fails, 
 
 | Area | Features |
 |---|---|
-| **Notes** | Upload several PDF or text files; scanned PDFs and photos are read by Gemini; import a YouTube video or web article; "demo notes" sample; remove a document (with its progress). |
+| **Notes** | Upload several PDF or text files; scanned PDFs and photos are read by Gemini; import a YouTube video or web article; "demo notes" sample; remove a document (with its progress); rename a file or a topic, or remove one topic (its notes stay). |
 | **Study room (voice)** | Learn, test, revise, viva, debate and free conversation. Barge-in, live captions, a whiteboard of formulas, steps and tables, photo during a call, dropped-call recovery. Two personalities: mentor (calm) and senior (upbeat). |
 | **Ask** | Typed questions answered from the notes, with the passages used shown and highlighted. Each question is saved as a searchable "doubt". |
 | **Today** | Streak, topics due for revision, today's three-step route, cards due, last session. |
 | **Study timer** | Start, pause, stop, by subject and topic: a stopwatch or focus rounds (25+5, 50+10) with a bell, a full-screen clock, rain or soft noise, and a small clock on every page. Works without internet. Today and this week with a daily target; 3 quick questions after a sitting; time can be added or corrected by hand. |
 | **Study record** (Progress) | A diary by day and a weekly report that puts hours next to what improved, to share as a picture or talk through with the voice tutor. In a group, friends see each other's hours only if each one turns it on. |
+| **Search** | The command menu also looks inside notes, cards, doubts and lesson notes (every typed word must be there). |
+| **Settings** | One page, for guests too: name, course or class, year, language, tutor, theme, sound, daily target, account and reminders, download my data; a guest can delete everything at once. |
+| **Help and terms** | `help.html` and `terms.html` beside the privacy page, in English and Hindi. |
 | **Exam planner** | Exam date and minutes per day give a day-by-day plan; the plan re-adjusts when days are missed. |
 | **Progress** | Mastery per topic, mastery over time, misconceptions (open and fixed), recent answers, "why the tutor did that" log, concept map of linked topics, badges. |
-| **Flashcards** | Made from notes and from the student's own mistakes; spaced repetition with Leitner boxes; a practice mock round that does not change the schedule. |
+| **Flashcards** | Made from notes and from the student's own mistakes; spaced repetition with Leitner boxes; a practice mock round that does not change the schedule. A student can write, fix and delete cards; those stay when cards are made again. |
 | **Mock exam** | Timed paper across all topics, weakest topics first; scored per topic; history. |
 | **Study groups** | 6-letter join code, share notes into a friend's library, weekly points leaderboard. |
 | **Challenges** | Five questions on one topic, shared by code; one try each. |
@@ -848,7 +851,8 @@ Logs: the backend logs at `LOG_LEVEL`. Agent decisions are stored in `agent_logs
 * Public pages (`/api/live`) show counts only: no names and no text.
 * Hinglish is written in Roman letters. The tutor addresses everyone as "aap", never assumes gender, and never uses the words bhai, yaar or dost.
 * Data export and account deletion exist (`/api/admin/export` for the owner; `POST /api/auth/delete` for students).
-* Not yet written: a privacy policy and terms of service (required before a public pilot).
+* `privacy.html`, `terms.html` and `help.html` are static pages. No lawyer has checked the terms.
+* A student downloads their own data with `GET /api/me/export`; a guest erases it with `POST /api/me/erase`.
 
 ---
 
@@ -866,7 +870,7 @@ Logs: the backend logs at `LOG_LEVEL`. Agent decisions are stored in `agent_logs
 Not built (from the handoff, still true): dark debate screen, first-run microphone-permission screen, side-by-side Progress layout
 from the design file, a realistic video avatar (a paid vendor; the drawn avatar sits behind its own component), Hindi text for the
 newer screens, email verification at sign-up, per-user Gemini usage limits (guests can currently use Gemini freely), error tracking,
-data export for students, and Play Store packaging.
+and Play Store packaging.
 
 ---
 
@@ -913,8 +917,8 @@ deadlines are out. It is for students of any field, with no age check and no age
 | Round | What | State |
 |---|---|---|
 | 1 | Study timer, today and week, hours next to improvement, diary, weekly report, friends' hours | built and released |
-| 2 | Edit your own cards, files and topics; search inside notes; one settings page; help and terms pages | next |
-| 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | planned |
+| 2 | Edit your own cards, files and topics; search inside notes; one settings page; help and terms pages | built and released |
+| 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | next |
 | 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | planned |
 | 5 | Speak Hindi and write English; notes check-up | planned |
 | 6 | Your own voice; group brain; what can I skip | planned |
@@ -1019,6 +1023,13 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 |---|---|---|---|
 | POST `/api/import-link` | G | `{url}` (YouTube or article) | same as upload |
 | DELETE `/api/documents/{id}` | G | | `{deleted}`; also deletes the progress on its topics |
+| PUT `/api/documents/{id}` | G | `{name}` | `{id, name}` renames the file |
+| PUT `/api/topics/{id}` | G | `{name}` | `{id, name}` renames the topic |
+| DELETE `/api/topics/{id}` | G | | `{deleted}`; its cards, scores and mistakes go, its notes and study hours stay |
+| GET `/api/search?q=` | G | | `{notes:[{topic_id,topic,document,text}], cards:[{id,topic_id,front,back}], doubts:[{id,question}], lessons:[{id,title}]}`, at most 6 each |
+| GET / PUT `/api/profile` | G | `{course, semester, name?}` | GET: `{name, email, course, semester, guest}` |
+| GET `/api/me/export` | G | | `{you, data:{table: rows}}` without secrets |
+| POST `/api/me/erase` | guest only | | `{deleted:true}`; an account is deleted with `POST /api/auth/delete` |
 | POST `/api/demo/seed` | G | | `{seeded:true, user_id, document_id, ...}` resets the demo student with the sample notes |
 | GET `/api/dashboard` | G | | see 5.3.1 |
 | GET `/api/topics/{id}` | G | | `{topic_id, topic_name, document_id, mastery, notes:[{heading,text}], notes_are_related, open_misconceptions:[{misconception_text,severity}], question_count}` |
@@ -1045,8 +1056,10 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 | POST `/api/quiz/generate` | G | `{topic_id, count 1-20, difficulty}` | `{questions:[{question_id,topic_id,topic,question,options:["A. ..",..],difficulty}]}` (never the answer) |
 |---|---|---|---|
 | POST `/api/quiz/submit` | G | `{question_id, student_answer, confidence?}` | `{is_correct, chosen, correct_answer, explanation, topic, topic_id, misconception:{label,text,severity,source}\|null, misconceptions_resolved, confidence_used, mastery_before, mastery_after, recommended_action, attempt_id}`; if the answer cannot be mapped to A-D: `{unclear:true, message}` |
-| GET `/api/flashcards?topic_id=` | G | | `{cards:[{id,topic_id,topic,front,back,source:"notes"\|"mistake",box,due_on}]}` |
-| POST `/api/flashcards/generate` | G | `{topic_id}` | `{cards}` (replaces that topic's deck; slow, calls Gemini) |
+| GET `/api/flashcards?topic_id=` | G | | `{cards:[{id,topic_id,topic,front,back,source:"notes"\|"mistake"\|"own",box,due_on}]}` |
+| POST `/api/flashcards/generate` | G | `{topic_id}` | `{cards}` (replaces that topic's note and mistake cards, keeps the student's own; slow, calls Gemini) |
+| POST `/api/flashcards` | G | `{topic_id, front, back}` | `{cards}` of the topic |
+| PUT / DELETE `/api/flashcards/{id}` | G | `{front, back}` / none | `{cards}` of the topic; a fixed card becomes `own` |
 | GET `/api/flashcards/due` | G | | `{cards:[...]}` due today |
 | POST `/api/flashcards/{id}/review` | G | `{knew: bool, hard?: bool}` | `{id, box, due_on, due_count}`. Got it (`knew`) moves up a box, Again resets to box 0, Hard (`knew:false, hard:true`) steps back one box |
 | POST `/api/flashcards/reset` | G | | `{due_count}`: every card comes back as new, due now |

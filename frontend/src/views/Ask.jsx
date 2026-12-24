@@ -89,6 +89,12 @@ export default function Ask() {
     load(query);
     requestAnimationFrame(() => reveal(answers.current?.querySelector('.answer')));   // the newest answer is scrolled to and focused
   };
+  useEffect(() => {   // a saved doubt picked in the search box: show it in the list below
+    const show = () => { if (!bus.doubtQuery) return; setQuery(bus.doubtQuery); bus.doubtQuery = null; setTimeout(() => document.getElementById('h-doubts')?.scrollIntoView({ block: 'start' }), 300); };
+    show();
+    document.addEventListener('eklavya:find-doubt', show);
+    return () => document.removeEventListener('eklavya:find-doubt', show);
+  }, []);
   useEffect(() => { if (bus.askQuestion) { const q = bus.askQuestion; bus.askQuestion = null; run(q); } }, []);
 
   const submit = (event) => {

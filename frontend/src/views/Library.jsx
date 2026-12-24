@@ -39,10 +39,30 @@ function TopicRow({ topic, weakest, selected, language }) {
   );
 }
 
+/** One name with its Save button; a topic can also be removed (asked twice). */
+function NameRow({ label, value, max, onSave, onRemove }) {
+  const { t } = useT();
+  const [name, setName] = useState(value);
+  const [removing, setRemoving] = useState(false);
+  useEffect(() => setName(value), [value]);
+  const submit = (event) => { event.preventDefault(); if (name.trim() && name.trim() !== value) onSave(name); };
+  return (
+    <form className="name-row" onSubmit={submit}>
+      <input className="field" aria-label={label} value={name} maxLength={max} onChange={(e) => setName(e.target.value)} />
+      <button className="btn btn-secondary btn-sm" type="submit" disabled={!name.trim() || name.trim() === value}>{t('edit.save')}</button>
+      {onRemove && !removing && <button className="btn btn-danger-quiet btn-sm" type="button" onClick={() => setRemoving(true)}>{t('lib.remove')}</button>}
+      {removing && <div className="name-confirm"><p>{t('edit.removeTopic', { name: value })}</p>
+        <button className="btn btn-danger btn-sm" type="button" onClick={onRemove}>{t('lib.yes')}</button>
+        <button className="btn btn-secondary btn-sm" type="button" onClick={() => setRemoving(false)}>{t('lib.cancel')}</button></div>}
+    </form>
+  );
+}
+
 function Doc({ doc, matches, query, collapsed, weakestId, selectedTopicId }) {
   const { t } = useT();
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const timer = useRef(null);
   const yes = useRef(null);
   const removeButton = useRef(null);
@@ -63,6 +83,7 @@ function Doc({ doc, matches, query, collapsed, weakestId, selectedTopicId }) {
           <span className="doc-text"><span className="doc-name">{doc.name}</span>
             <span className="doc-count">{query ? t('lib.matches', { n: matches.length, total: doc.topics.length }) : t('lib.topics', { n: doc.topics.length })}</span></span>
         </button>
+        <button className="btn btn-quiet btn-sm doc-edit" type="button" aria-expanded={editing} hidden={confirming} aria-label={t('edit.named', { name: doc.name })} onClick={() => setEditing(!editing)}>{t(editing ? 'edit.done' : 'edit.edit')}</button>
         <button ref={removeButton} className="btn btn-danger-quiet doc-remove" type="button" hidden={confirming} aria-label={t('lib.removeNamed', { name: doc.name })} onClick={() => ask(true)}>{t('lib.remove')}</button>
       </div>
       <div className="doc-confirm" role="group" hidden={!confirming}>
@@ -72,7 +93,14 @@ function Doc({ doc, matches, query, collapsed, weakestId, selectedTopicId }) {
           <button className="btn btn-secondary" type="button" disabled={removing} onClick={() => { ask(false); removeButton.current?.focus(); }}>{t('lib.cancel')}</button>
         </div>
       </div>
-      <div className="topic-list" id={listId} hidden={collapsed}>
+      {editing && (
+        <div className="doc-editing">
+          <NameRow label={t('edit.fileName')} value={doc.name} max={160} onSave={(name) => notes.change((api) => api.renameDocument(doc.id, name))} />
+          {doc.topics.map((topic) => <NameRow key={topic.topic_id} label={t('edit.topicName')} value={topic.topic_name} max={120}
+            onSave={(name) => notes.change((api) => api.renameTopic(topic.topic_id, name))} onRemove={() => notes.change((api) => api.removeTopic(topic.topic_id), topic.topic_id)} />)}
+        </div>
+      )}
+      <div className="topic-list" id={listId} hidden={collapsed || editing}>
         {matches.map((topic) => <TopicRow key={topic.topic_id} topic={topic} weakest={topic.topic_id === weakestId && topic.started !== false} selected={topic.topic_id === selectedTopicId} />)}
       </div>
     </div>
