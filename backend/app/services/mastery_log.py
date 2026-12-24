@@ -42,9 +42,9 @@ def apply_card(user_id: int, topic_id: int, rating: str) -> dict:
 def history(user_id: int, limit_per_topic: int = 24) -> dict:
     """{topic_id: [{at, after, source}]}, oldest first: quiz attempts and recorded events together."""
     series: dict = {}
-    rows = db.query("SELECT topic_id, answered_at AS at, mastery_after AS after, 'quiz' AS source FROM quiz_attempts WHERE user_id = ? "
-                    "UNION ALL SELECT topic_id, at, mastery_after AS after, source FROM mastery_events WHERE user_id = ?", (user_id, user_id))
-    for row in sorted(rows, key=lambda r: str(r["at"])):
+    rows = db.query("SELECT topic_id, answered_at AS at, mastery_after AS after, 'quiz' AS source, id FROM quiz_attempts WHERE user_id = ? "
+                    "UNION ALL SELECT topic_id, at, mastery_after AS after, source, id FROM mastery_events WHERE user_id = ?", (user_id, user_id))
+    for row in sorted(rows, key=lambda r: (str(r["at"]), r["id"])):   # the id settles two events of the same second
         series.setdefault(row["topic_id"], []).append({"at": row["at"], "after": row["after"], "source": row["source"]})
     return {topic: points[-limit_per_topic:] for topic, points in series.items()}
 
