@@ -12,7 +12,7 @@ from app.domain import retrieval
 from app.domain.quizmix import mix_question
 from app.domain.misconceptions import LABELS
 from app.errors import AppError, LLMError
-from app.services import access
+from app.services import access, learner
 
 log = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ def _generate_with_llm(topic_id: int, count: int, difficulty: str):
     known = [r["question"] for r in db.query("SELECT question FROM quiz_questions WHERE topic_id = ? ORDER BY id DESC LIMIT 25", (topic_id,))]
     already = ("\nQuestions that already exist for this topic. Do not repeat or reword any of them; ask about other ideas or other angles:\n"
                + "\n".join(f"- {q[:160]}" for q in known) + "\n") if known else ""
-    source = ("using standard college-level knowledge of this topic (the notes below are a syllabus that only names it; keep to how it is taught there)"
+    source = ("using standard knowledge of this topic at the student's level (the notes below are a syllabus that only names it; keep to how it is taught there)"
               if retrieval.is_outline(chunks) else "using ONLY the notes below")
     prompt = f"""Write exactly {count} {difficulty}-level multiple-choice questions about "{topic['topic_name']}", {source}.
 Return JSON:
@@ -83,6 +83,8 @@ Use DIFFERENT numbers and examples from the ones in the notes (a question must n
 {already}
 Notes:
 {context}"""
+    owner = learner.of_topic(topic_id)
+    prompt = "\n".join(x for x in (learner.describe(owner), learner.exam_style(owner), prompt) if x)
     data = llm_json(SYSTEM, prompt, temperature=0.6)
     ids = []
     for q in extract_list(data, "questions", "quiz"):

@@ -147,7 +147,7 @@ def adopt_guest(guest_id: int, user_id: int, copy_settings: bool = True) -> dict
     The sample notes, and the progress made on them, are dropped instead: they are for trying the app, never part of a real account.
     Rows move in one transaction, so a failure leaves everything with the guest. Topics, chunks and questions follow their document
     (their ids do not change). Returns {"notes": how many files came along}."""
-    guest = db.one("SELECT preferred_language, daily_study_minutes, study_goal_minutes, target_exam_date, guest_since FROM users WHERE id = ?", (guest_id,))
+    guest = db.one("SELECT preferred_language, daily_study_minutes, study_goal_minutes, target_exam_date, course, semester, field, likes, guest_since FROM users WHERE id = ?", (guest_id,))
     if not guest or not guest["guest_since"] or guest_id in (user_id, settings.demo_user_id):
         return {"notes": 0}   # only a private guest is ever moved: never a real account, never the shared demo student
     from app.services import demo_seed   # imported here: the demo seed pulls in the agents
@@ -158,8 +158,10 @@ def adopt_guest(guest_id: int, user_id: int, copy_settings: bool = True) -> dict
             conn.execute(f"UPDATE {table} SET user_id = ? WHERE user_id = ?", (user_id, guest_id))
         if copy_settings:   # the choices the guest made (language, daily minutes, study target, exam date) become the account's
             conn.execute("UPDATE users SET preferred_language = COALESCE(?, preferred_language), daily_study_minutes = COALESCE(?, daily_study_minutes), "
-                         "study_goal_minutes = COALESCE(?, study_goal_minutes), target_exam_date = COALESCE(?, target_exam_date) WHERE id = ?",
-                         (guest["preferred_language"], guest["daily_study_minutes"], guest["study_goal_minutes"], guest["target_exam_date"], user_id))
+                         "study_goal_minutes = COALESCE(?, study_goal_minutes), target_exam_date = COALESCE(?, target_exam_date), "
+                         "course = COALESCE(?, course), semester = COALESCE(?, semester), field = COALESCE(?, field), likes = COALESCE(?, likes) WHERE id = ?",
+                         (guest["preferred_language"], guest["daily_study_minutes"], guest["study_goal_minutes"], guest["target_exam_date"],
+                          guest["course"], guest["semester"], guest["field"], guest["likes"], user_id))
     erase_user(guest_id)   # whatever is left (logs and the like) and the guest's own row
     return {"notes": notes}
 

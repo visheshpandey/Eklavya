@@ -9,9 +9,9 @@ import time
 from app import db
 from app.agents.logger import log_agent
 from app.ai.gemini import llm_json
-from app.domain import language_check, prompt_guard, retrieval
-from app.errors import BadRequestError, LLMError
-from app.services import access, usage
+from app.domain import language_check, prompt_guard, retrieval, wellbeing
+from app.errors import LLMError
+from app.services import access, learner, usage
 from app.services.search import search
 
 LANG_RULES = {
@@ -37,9 +37,11 @@ def _save(user_id: int, question: str, out: dict) -> dict:
     return out
 
 
-OUTLINE_RULE = ("These notes are a syllabus: they only NAME the topic. Explain it from standard college-level knowledge, as it is "
+OUTLINE_RULE = ("These notes are a syllabus: they only NAME the topic. Explain it from standard knowledge at the student's level, as it is "
                 "taught for this syllabus, still short and with one simple example. Include this exact sentence once, translated into the reply's "
                 "language: \"Your notes only list this topic, so this explanation is from general knowledge.\" Never invent what the notes say.")
+HINT_RULE = ('Only if the question is an exercise the student should work out (a numerical, a problem, code to write, a case to decide), '
+             'add "hint": one short nudge that does not give the answer away, and make "answer" the full worked solution. Otherwise leave "hint" out.')
 MATCH_STRONG = 0.6   # at least this share of the question's words found in the passages
 
 
@@ -93,8 +95,14 @@ def _general_prompt(language: str, question: str, context: str) -> str:
 {context}
 Student question: {question}
 The student's notes have nothing on this question. Answer it briefly from general knowledge and never say it comes from their notes.
+{HINT_RULE}
 
 Return JSON {{"answer": "...", "follow_up_question": "one short question that checks understanding", "used_notes": false}}"""
+
+
+def _hint(data: dict, language: str) -> dict:
+    hint = language_check.clean(str(data.get("hint") or "").strip(), language)
+    return {"hint": hint} if hint else {}
 
 
 def _write(prompt: str, language: str, question: str = "") -> dict:
@@ -117,7 +125,7 @@ def _general(user_id: int, question: str, language: str, prompt, searched: int, 
     """A general-knowledge answer: labelled as such, with no passage or citation under it."""
     d = written or _write(prompt, language, question)
     log_agent(user_id, "voice_tutor", f"Question: {question} [{language}]", found, "Answered from general knowledge", 0.6)
-    return _save(user_id, question, {
+    return _save(user_id, question, {**_hint(d, language),
         "answer": d["answer"], "follow_up_question": d["follow_up_question"], "source_topic": None, "source_document": None,
         "grounded": False, "general": True, "chunks_used": 0, "sources": [], "terms": sorted(set(retrieval.tokenize(question))),
         "searched": searched, "ms": search_ms, "match": "general"})
@@ -125,6 +133,10 @@ def _general(user_id: int, question: str, language: str, prompt, searched: int, 
 
 def ask(user_id: int, question: str, language: str = "hinglish", document_id: int = None):
     """Answer one question, and note how long it took in total (for the Behind the scenes panel)."""
+    if wellbeing.at_risk(question):   # help first: no Gemini call, and it is not kept as a doubt
+        card = wellbeing.card(language)
+        return {"care": card, "answer": card["message"], "follow_up_question": None, "source_topic": None, "source_document": None,
+                "grounded": False, "general": True, "chunks_used": 0, "sources": [], "terms": [], "searched": 0, "ms": 0, "match": "general", "doubt_id": None}
     began = time.perf_counter()
     out = _ask(user_id, question, language, document_id)
     usage.record_ask(user_id, round((time.perf_counter() - began) * 1000), bool(out.get("fallback")))
@@ -134,8 +146,6 @@ def ask(user_id: int, question: str, language: str = "hinglish", document_id: in
 def _ask(user_id: int, question: str, language: str = "hinglish", document_id: int = None):
     if document_id:
         access.own_document(user_id, document_id)   # searching one file: it must be the student's own
-    if not document_id and not retrieval.has_notes(user_id):
-        raise BadRequestError("No notes uploaded yet. Upload a document first.")
     if prompt_guard.asks_for_instructions(question):   # "print your system prompt": a short decline, no Gemini call and no passage
         log_agent(user_id, "voice_tutor", f"Question: {question} [{language}]", "Asked for the tutor's instructions", "Declined and steered back to studying", 0.9)
         return _save(user_id, question, {**prompt_guard.decline(language), "source_topic": None, "source_document": None, "grounded": False, "general": True,
@@ -145,11 +155,11 @@ def _ask(user_id: int, question: str, language: str = "hinglish", document_id: i
     search_ms = round((time.perf_counter() - started) * 1000)   # the search only, not Gemini writing the answer
     searched = retrieval.count_chunks(user_id, document_id)
     if not chunks:   # nothing in the notes: a quick general doubt is still answered, clearly marked as not from the notes
-        return _general(user_id, question, language, _general_prompt(language, question, _earlier(user_id)), searched, search_ms,
+        return _general(user_id, question, language, _general_prompt(language, question, "\n".join(x for x in (learner.describe(user_id), _earlier(user_id)) if x)), searched, search_ms,
                         "No matching notes found")
     outline = retrieval.is_outline(chunks)   # a syllabus: the notes name the topic but do not explain it
     notes = "\n\n".join(f"[{c['topic']} / {c['heading']}] {c['text']}" for c in chunks)
-    context = _earlier(user_id)
+    context = "\n".join(x for x in (learner.describe(user_id), _earlier(user_id)) if x)
     prompt = f"""{LANG_RULES.get(language, LANG_RULES['hinglish'])}
 {context}
 Student question: {question}
@@ -157,6 +167,7 @@ Student question: {question}
 Notes:
 {notes}
 
+{HINT_RULE}
 Return JSON {{"answer": "...", "follow_up_question": "one short question that checks understanding", "source_topic": "topic name you used", "used_notes": true}}"""
     unrelated = retrieval.coverage(question, chunks) == 0   # not one of the question's words is in the passages found
     try:
@@ -170,7 +181,7 @@ Return JSON {{"answer": "...", "follow_up_question": "one short question that ch
         return _general(user_id, question, language, None, searched, search_ms,
                         f"Retrieved {len(chunks)} chunks, none supports the answer (best: {chunks[0]['topic']})", written=d)
     top = chunks[0]
-    out = {"answer": d["answer"], "follow_up_question": d["follow_up_question"],
+    out = {**_hint(d, language), "answer": d["answer"], "follow_up_question": d["follow_up_question"],
            "source_topic": d.get("source_topic") or top["topic"]}
     out.update({"source_document": top["document_id"], "grounded": True, "chunks_used": len(chunks), "from_syllabus": outline,
                 **_evidence(question, chunks, searched, search_ms)})

@@ -29,46 +29,46 @@ QUESTIONS = {
          "options": ["A. 30%", "B. 75%", "C. 40%", "D. 25%"], "correct": "B",
          "explanation": "Precision = TP / (TP + FP) = 9 / 12 = 75%. It only looks at the emails the model flagged.",
          "misconceptions": {
-             "A": M("definition_mixup", "Confuses precision with recall: divides by all real spam emails (30) instead of by the emails the model flagged as spam (12)."),
-             "C": M("calculation_error", "Divides the flagged emails by the real spam emails, turning the formula upside down.")}},
+             "A": M("mixed_terms", "Confuses precision with recall: divides by all real spam emails (30) instead of by the emails the model flagged as spam (12)."),
+             "C": M("calculation_slip", "Divides the flagged emails by the real spam emails, turning the formula upside down.")}},
         {"question": "Which confusion-matrix cell is an email the model called spam that was actually fine?",
          "options": ["A. True Positive", "B. False Positive", "C. False Negative", "D. True Negative"], "correct": "B",
          "explanation": "The model predicted positive (spam) but the real condition is negative (fine) - a False Positive.",
          "misconceptions": {
-             "C": M("condition_vs_prediction", "Mixes up the real-world condition with the model's prediction, so a wrongly flagged email is read as a missed one."),
-             "A": M("condition_vs_prediction", "Looks only at the model's prediction (spam) and ignores that the real condition was not spam.")}},
+             "C": M("mixed_terms", "Mixes up the real-world condition with the model's prediction, so a wrongly flagged email is read as a missed one."),
+             "A": M("mixed_terms", "Looks only at the model's prediction (spam) and ignores that the real condition was not spam.")}},
         {"question": "Which formula gives precision?",
          "options": ["A. TP / (TP + FN)", "B. TP / (TP + FP)", "C. TP / (TP + TN)", "D. (TP + TN) / all"], "correct": "B",
          "explanation": "Precision = TP / (TP + FP): of everything predicted positive, how much was truly positive.",
          "misconceptions": {
-             "A": M("formula_inversion", "Uses the recall formula (TP / (TP + FN)) for precision."),
-             "D": M("definition_mixup", "Gives the accuracy formula instead of precision.")}},
+             "A": M("reversed_relation", "Uses the recall formula (TP / (TP + FN)) for precision."),
+             "D": M("mixed_terms", "Gives the accuracy formula instead of precision.")}},
     ],
     "Recall": [
         {"question": "30 spam emails exist. The filter flags 40 emails, and 24 of them really are spam. What is its recall?",
          "options": ["A. 80%", "B. 60%", "C. 24%", "D. 40%"], "correct": "A",
          "explanation": "Recall = TP / (TP + FN) = 24 / 30 = 80%. It looks at all the real spam emails.",
          "misconceptions": {
-             "B": M("definition_mixup", "Confuses recall with precision: divides by the emails flagged as spam (40) instead of by all real spam (30).")}},
+             "B": M("mixed_terms", "Confuses recall with precision: divides by the emails flagged as spam (40) instead of by all real spam (30).")}},
         {"question": "When does recall matter most?",
          "options": ["A. When false alarms are costly", "B. When missing a positive case is costly", "C. When classes are perfectly balanced", "D. Never"], "correct": "B",
          "explanation": "High recall means few missed cases, which matters in things like disease screening.",
          "misconceptions": {
-             "A": M("definition_mixup", "Describes the case for high precision (few false alarms) instead of recall.")}},
+             "A": M("mixed_terms", "Describes the case for high precision (few false alarms) instead of recall.")}},
     ],
     "Confusion Matrix": [
         {"question": "What does a True Negative mean?",
          "options": ["A. Predicted negative, really positive", "B. Predicted positive, really negative", "C. Predicted negative, really negative", "D. Predicted positive, really positive"], "correct": "C",
          "explanation": "True Negative: the model predicted negative and the real condition is negative.",
          "misconceptions": {
-             "A": M("condition_vs_prediction", "Mixes up prediction and real condition, describing a False Negative.")}},
+             "A": M("mixed_terms", "Mixes up prediction and real condition, describing a False Negative.")}},
     ],
     "F1 Score": [
         {"question": "A model has very high precision but very low recall. What happens to its F1 score?",
          "options": ["A. It is high", "B. It is low", "C. It equals accuracy", "D. It cannot be computed"], "correct": "B",
          "explanation": "F1 is the harmonic mean, so it is dragged down by whichever of precision or recall is low.",
          "misconceptions": {
-             "A": M("scope_overgeneralization", "Thinks one strong metric is enough, forgetting F1 punishes an imbalance between precision and recall.")}},
+             "A": M("rule_outside_limits", "Thinks one strong metric is enough, forgetting F1 punishes an imbalance between precision and recall.")}},
     ],
 }
 

@@ -12,7 +12,7 @@ from app.services import subjects as subject_service
 
 log = logging.getLogger(__name__)
 MAX_PAPER_CHARS = 40_000
-SYSTEM = "You read college exam question papers exactly as printed. Return JSON only."
+SYSTEM = "You read exam question papers exactly as printed. Return JSON only."
 
 
 def _subject_topics(user_id: int, subject_id: int) -> list:
@@ -82,6 +82,14 @@ def delete_paper(user_id: int, paper_id: int) -> None:
     db.execute("DELETE FROM papers WHERE id = ? AND user_id = ?", (paper_id, user_id))
 
 
+def pattern(user_id: int, subject_id: int) -> list:
+    """The marks of the newest uploaded paper as [[how many, marks each], ...], the shape written.paper takes ([] without one)."""
+    newest = db.one("SELECT MAX(id) AS id FROM papers WHERE user_id = ? AND subject_id = ?", (user_id, subject_id))
+    rows = db.query("SELECT marks, COUNT(*) AS n FROM written_questions WHERE user_id = ? AND paper_id = ? AND marks BETWEEN 1 AND 20 "
+                    "GROUP BY marks ORDER BY marks", (user_id, newest["id"])) if newest and newest["id"] else []
+    return [[min(10, r["n"]), r["marks"]] for r in rows][:6]
+
+
 def analysis(user_id: int, subject_id: int) -> dict:
     """What the uploaded papers asked: per topic (in how many papers, how many marks) and the questions that came back."""
     subject_service.own(user_id, subject_id)
@@ -99,5 +107,5 @@ def analysis(user_id: int, subject_id: int) -> dict:
     topics = sorted(({**r, "papers": len(r["papers"])} for r in by_topic.values()), key=lambda r: (-r["papers"], -r["marks"]))
     repeated = [{"question": g[0]["question"], "marks": g[0]["marks"], "times": len({i["paper_id"] for i in g})}
                 for g in marking.group_similar(questions) if len({i["paper_id"] for i in g}) > 1]
-    return {"papers": papers, "papers_total": len(papers), "topics": topics, "repeated": repeated[:15],
+    return {"papers": papers, "pattern": pattern(user_id, subject_id), "papers_total": len(papers), "topics": topics, "repeated": repeated[:15],
             "missing_from_notes": [r for r in topics if not r["in_notes"]]}

@@ -5,19 +5,20 @@ The misconception agent must pick exactly one `label` from this list. It also wr
 
 | label | meaning | example |
 |---|---|---|
-| condition_vs_prediction | mixes up the real-world condition with what the model predicted | Treats "actually positive" as "predicted positive" when reading precision |
-| formula_inversion | swaps numerator/denominator or two related formulas | Computes precision as TP/(TP+FN) |
-| definition_mixup | confuses two related terms | Says recall is "how many predictions were right" |
-| scope_overgeneralization | applies a rule outside the case where it holds | "High accuracy always means a good model" |
-| calculation_error | right idea, arithmetic or reading-the-table slip | Reads FP from the wrong cell |
+| mixed_terms | confuses two related terms or ideas | Calls a vein an artery because both carry blood |
+| reversed_relation | turns a relation the wrong way round | Says a higher price raises the quantity demanded |
+| rule_outside_limits | applies a rule where it does not hold | Uses v = u + at when the acceleration changes |
+| missed_condition | leaves out a condition the answer depends on | Calls every agreement a contract, forgetting consideration |
+| wrong_order | puts steps, causes or events in the wrong order | Places the Quit India movement before the salt march |
+| calculation_slip | right idea, arithmetic or reading-the-table slip | Reads the value from the wrong row |
 | guess_or_unknown | no coherent belief visible (guess or blank) | Random option, "I don't know" |
 
 ## Few-shot
 
-Question: A spam filter marks 10 emails as spam; 8 really are spam. What is its precision?
-Student answered: 40% (the share of all real spam it caught)
--> {"label": "definition_mixup", "misconception_text": "Confuses precision (how many flagged emails are really spam) with recall (how many real spam emails were caught).", "severity_hint": "high"}
+Question: The price of tea rises and nothing else changes. What happens to the quantity demanded?
+Student answered: It rises
+-> {"label": "reversed_relation", "misconception_text": "Thinks demand goes up with price, when a higher price lowers the quantity demanded.", "severity_hint": "high"}
 
-Question: Which cell counts emails the model called spam that were actually fine?
-Student answered: False Negative
--> {"label": "condition_vs_prediction", "misconception_text": "Mixes up the real condition with the model's prediction, so a wrongly flagged email is read as a missed one.", "severity_hint": "high"}
+Question: Is a promise to gift a bicycle, with nothing in return, a contract?
+Student answered: Yes, because both agreed
+-> {"label": "missed_condition", "misconception_text": "Treats agreement alone as a contract and forgets that consideration is needed.", "severity_hint": "high"}

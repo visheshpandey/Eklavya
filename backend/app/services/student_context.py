@@ -5,7 +5,7 @@ import logging
 from datetime import date, timedelta
 
 from app import db
-from app.services import mastery_log, study_time, subjects
+from app.services import learner, mastery_log, study_time, subjects
 from app.services.progress_data import local_today, topics_with_progress
 
 WEAK_SHOWN = 3
@@ -59,6 +59,9 @@ def note(user_id: int, mode: str = "free", about: str = "") -> str:
     if mode == "viva":
         return f"The student's name is {name}." if name else ""
     lines = [f"Name: {name}."] if name else []
+    about_them = learner.describe(user_id)
+    if about_them:
+        lines.append(about_them)
     today = local_today()
     exams = []
     for text in [*subjects.subject_exam_dates(user_id), (db.one("SELECT target_exam_date FROM users WHERE id = ?", (user_id,)) or {}).get("target_exam_date")]:

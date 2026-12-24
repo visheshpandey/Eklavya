@@ -199,6 +199,8 @@ MIGRATIONS = (
     ("topics", "unit_id", "INTEGER"),                 # the unit of the subject this topic sits in (NULL = not in a unit)
     ("users", "course", "TEXT"),                      # e.g. "B.Tech CSE"
     ("users", "semester", "TEXT"),
+    ("users", "field", "TEXT"),                       # a key of domain/fields.FIELDS; NULL = guessed from the course
+    ("users", "likes", "TEXT"),                       # something they enjoy, for examples
     ("boards", "session_id", "INTEGER"),
     ("voice_sessions", "study_mode", "TEXT"),
     ("voice_sessions", "topic_id", "INTEGER"),

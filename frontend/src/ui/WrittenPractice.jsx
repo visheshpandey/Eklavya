@@ -1,4 +1,4 @@
-// Written exam practice: a 2, 5 or 10 mark question (typed, spoken or photographed answer) or a whole written paper with a timer.
+// Written exam practice: a question of 1 to 20 marks (typed, spoken or photographed answer) or a whole written paper with a timer.
 // Open it from anywhere with openWritten({ topicId }) or openWritten({ subjectId }).
 import { useEffect, useRef, useState } from 'react';
 import { backend, notifier } from '../core.js';
@@ -85,7 +85,10 @@ function OneQuestion({ topicId }) {
     return (
       <>
         <fieldset className="wr-marks"><legend>{t('wr.pickMarks')}</legend>
-          {[2, 5, 10].map((n) => <button key={n} type="button" className="btn btn-secondary" aria-pressed={marks === n} onClick={() => setMarks(n)}>{t('wr.marks', { n })}</button>)}</fieldset>
+          {[2, 5, 10].map((n) => <button key={n} type="button" className="btn btn-secondary" aria-pressed={marks === n} onClick={() => setMarks(n)}>{t('wr.marks', { n })}</button>)}
+          <select className="select" aria-label={t('wr.otherMarks')} value={marks} onChange={(e) => setMarks(Number(e.target.value))}>
+            {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('wr.marks', { n })}</option>)}
+          </select></fieldset>
         <button className="btn btn-primary" type="button" disabled={busy} onClick={get}>{busy ? t('wr.marking') : t('wr.get')}</button>
       </>
     );
@@ -106,6 +109,9 @@ function OneQuestion({ topicId }) {
 function WholePaper({ subjectId }) {
   const { t } = useT();
   const [pattern, setPattern] = useState('mixed');
+  const [mine, setMine] = useState([]);   // the marks of the student's own newest old paper
+  useEffect(() => { backend.paperAnalysis(subjectId).then((a) => { if (a.pattern?.length) { setMine(a.pattern); setPattern('mine'); } }).catch(() => {}); }, [subjectId]);
+  const choices = mine.length ? [{ id: 'mine', label: `${t('wr.likeMine')} (${mine.map(([c, m]) => `${c} × ${m}`).join(' + ')})`, pattern: mine }, ...PATTERNS] : PATTERNS;
   const [paper, setPaper] = useState(null);
   const [answers, setAnswers] = useState({});
   const [results, setResults] = useState(null);
@@ -114,7 +120,7 @@ function WholePaper({ subjectId }) {
   const handed = useRef(false);
   const start = async () => {
     setBusy(true);
-    try { const made = await backend.writtenPaper(subjectId, PATTERNS.find((p) => p.id === pattern).pattern); setPaper(made); setLeft(Math.round(made.total_marks * 1.5) * 60); handed.current = false; }
+    try { const made = await backend.writtenPaper(subjectId, choices.find((p) => p.id === pattern).pattern); setPaper(made); setLeft(Math.round(made.total_marks * 1.5) * 60); handed.current = false; }
     catch (err) { notifier.error(err); } finally { setBusy(false); }
   };
   const hand = async () => {
@@ -142,7 +148,7 @@ function WholePaper({ subjectId }) {
     return (
       <>
         <fieldset className="wr-marks"><legend>{t('wr.paperPick')}</legend>
-          {PATTERNS.map((p) => <button key={p.id} type="button" className="btn btn-secondary" aria-pressed={pattern === p.id} onClick={() => setPattern(p.id)}>{p.label}</button>)}</fieldset>
+          {choices.map((p) => <button key={p.id} type="button" className="btn btn-secondary" aria-pressed={pattern === p.id} onClick={() => setPattern(p.id)}>{p.label}</button>)}</fieldset>
         <button className="btn btn-primary" type="button" disabled={busy} onClick={start}>{busy ? t('wr.marking') : t('wr.paperStart')}</button>
       </>
     );

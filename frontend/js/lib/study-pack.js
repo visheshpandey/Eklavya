@@ -4,6 +4,9 @@ import { el } from './dom.js';
 function boardText(board) {
   if (board.kind === 'formula') return [board.formula, ...board.items, board.result].filter(Boolean).join('\n');
   if (board.kind === 'steps') return board.items.map((s, i) => `${i + 1}. ${s}`).join('\n');
+  if (board.kind === 'flow') return board.items.join(' → ');
+  if (board.kind === 'timeline') return board.rows.map((r) => r.join(': ')).join('\n');
+  if (board.kind === 'graph') return [board.headers.join(' | '), ...board.points.map((p) => p.join(' | '))].join('\n');
   return [board.headers.join(' | '), ...board.rows.map((r) => r.join(' | '))].join('\n');
 }
 

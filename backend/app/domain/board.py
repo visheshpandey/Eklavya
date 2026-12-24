@@ -7,15 +7,20 @@ Kinds:
   formula  a formula in big type (``formula``), optional "where" lines (``items``) and a worked ``result``
   steps    numbered steps (``items``); ``highlight`` (1-based) marks the step being spoken
   table    ``headers`` plus ``rows``; each row is one string with cells separated by "|"
+  flow     boxes joined by arrows, one per ``items`` line
+  timeline ``rows`` of "when | what happened", in order
+  graph    a line graph: ``headers`` [x name, y name] and ``rows`` of "x | y" (y a number)
 """
+import math
 
-KINDS = ("formula", "steps", "table")
+KINDS = ("formula", "steps", "table", "flow", "timeline", "graph")
 MAX_TITLE = 80
 MAX_TEXT = 160        # one formula, step, line or result
 MAX_ITEMS = 8
 MAX_COLUMNS = 5
 MAX_ROWS = 8
 MAX_CELL = 60
+MAX_POINTS = 12
 
 
 def _text(value, limit: int) -> str:
@@ -33,6 +38,13 @@ def _lines(values, limit: int, count: int) -> list:
     if isinstance(values, str):
         values = [values]
     return [line for line in (_text(v, limit) for v in (values or [])[:count]) if line]
+
+
+def _raw_rows(args: dict, limit: int = MAX_ROWS) -> list:
+    rows = args.get("rows") or []
+    if isinstance(rows, str):      # a single row sent as a string, not a list of rows
+        rows = [line for line in rows.splitlines() if line.strip()]
+    return list(rows)[:limit]
 
 
 def clean_board(args: dict) -> dict:
@@ -63,6 +75,34 @@ def clean_board(args: dict) -> dict:
             highlight = 0
         board["highlight"] = highlight if 1 <= highlight <= len(items) else 0
 
+    elif kind == "flow":
+        items = _lines(args.get("items"), MAX_CELL * 2, MAX_ITEMS)
+        if len(items) < 2:
+            raise ValueError("a flow board needs at least two items, in order")
+        board["items"] = items
+
+    elif kind == "timeline":
+        rows = [r[:2] for r in ([_text(c, MAX_CELL * 2) for c in _cells(raw)] for raw in _raw_rows(args)) if len(r) >= 2 and r[0] and r[1]]
+        if not rows:
+            raise ValueError('a timeline board needs rows like "1857 | The revolt"')
+        board["rows"] = rows
+
+    elif kind == "graph":
+        raw_headers = args.get("headers") or []
+        headers = [_text(h, MAX_CELL) for h in (raw_headers.split("|") if isinstance(raw_headers, str) else raw_headers)[:2]]
+        points = []
+        for raw in _raw_rows(args, MAX_POINTS):
+            cells = _cells(raw)
+            try:
+                value = float(str(cells[1]).replace(",", "").strip())
+            except (IndexError, ValueError):
+                continue
+            if math.isfinite(value):
+                points.append([_text(cells[0], 16), value])
+        if len(points) < 2:
+            raise ValueError('a graph board needs at least two rows like "2 | 4", the second a number')
+        board["headers"], board["points"] = (headers + ["", ""])[:2], points
+
     else:  # table
         raw_headers = args.get("headers") or []
         if isinstance(raw_headers, str):   # one "a | b | c" line instead of a list
@@ -71,10 +111,7 @@ def clean_board(args: dict) -> dict:
         if not any(headers):   # an empty corner cell is fine; all-empty is not
             raise ValueError("a table board needs headers")
         rows = []
-        raw_rows = args.get("rows") or []
-        if isinstance(raw_rows, str):      # a single row sent as a string, not a list of rows
-            raw_rows = [line for line in raw_rows.splitlines() if line.strip()]
-        for raw in raw_rows[:MAX_ROWS]:
+        for raw in _raw_rows(args):
             cells = [_text(c, MAX_CELL) for c in _cells(raw)][: len(headers)]
             if any(cells):
                 rows.append(cells + [""] * (len(headers) - len(cells)))

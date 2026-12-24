@@ -5,6 +5,8 @@ import { useSelector, useT } from '../hooks.js';
 import { selectCollapsedDocs, selectDashboard, selectLibrarySearch, selectSelectedTopicId } from '../../js/state/selectors.js';
 import { Icon } from '../ui/Icon.jsx';
 import { SubjectCards, SubjectPicker } from '../ui/SubjectCards.jsx';
+import { TopicStart, useField } from '../ui/TopicStart.jsx';
+import { showsSamples } from '../../js/lib/fields.js';
 
 const CONFIRM_TIMEOUT_MS = 8000;
 const KIND_ICON = { pdf: 'file-pdf', text: 'file-text', photo: 'image', link: 'globe', youtube: 'youtube-logo' };
@@ -200,6 +202,7 @@ function PasteNotes({ subjectId }) {
 export default function Library() {
   const { t } = useT();
   const search = useSelector(selectLibrarySearch);
+  const samples = showsSamples(useField());
   const [busy, run] = useBusy();
   const [dragging, setDragging] = useState(false);
   const [ready, setReady] = useState(null);   // {topic, name}: the first topic found in the last upload
@@ -240,13 +243,13 @@ export default function Library() {
             {busy && busy !== 'Loading…' ? busy : <><Icon name="upload-simple" size={18} /><span>{t('notes.upload')}</span></>}
           </button>
           <button id="btnSnap" className="btn btn-secondary" type="button" disabled={lock} onClick={() => camera.current.click()}>Snap a page of notes</button>
-          <button id="btnSample" className="btn btn-secondary" type="button" disabled={lock}
+          {samples && <button id="btnSample" className="btn btn-secondary" type="button" disabled={lock}
             onClick={() => run('sample', () => notes.uploadFile(new File([SAMPLE_SYLLABUS], 'Sample OS syllabus.txt', { type: 'text/plain' }), subjectId))}>
             {busy === 'sample' ? 'Reading the syllabus…' : 'Try a sample syllabus'}
-          </button>
-          <button id="btnDemo" className="btn btn-secondary" type="button" disabled={lock} onClick={() => run('Loading…', () => notes.loadDemo())}>
+          </button>}
+          {samples && <button id="btnDemo" className="btn btn-secondary" type="button" disabled={lock} onClick={() => run('Loading…', () => notes.loadDemo())}>
             {busy === 'Loading…' ? 'Loading…' : t('notes.demo')}
-          </button>
+          </button>}
         </div>
         <input ref={camera} id="fileCam" type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo of a page of your notes"
           onChange={(e) => { const [picked] = e.target.files; e.target.value = ''; if (picked) uploadAll([picked]); }} />
@@ -258,6 +261,7 @@ export default function Library() {
           <button className="btn btn-primary btn-sm" type="button" onClick={lesson}>Start a voice lesson ↗</button>
           {ready.notices.map((note) => <small key={note} className="after-note">{note}</small>)}</>}
       </div>
+      <TopicStart subjectId={subjectId} />
       <div className="notes-tools">
         <LinkImport subjectId={subjectId} />
         <PasteNotes subjectId={subjectId} />

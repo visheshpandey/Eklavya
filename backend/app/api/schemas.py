@@ -130,6 +130,8 @@ class ProfileChange(BaseModel):
     name: str | None = Field(default=None, max_length=60)
     course: str = Field(default="", max_length=60)
     semester: str = Field(default="", max_length=20)
+    field: str | None = Field(default=None, max_length=20)   # None keeps it, "" goes back to guessing
+    likes: str | None = Field(default=None, max_length=80)
     minutes_per_day: int | None = Field(default=None, ge=15, le=240)
 
 

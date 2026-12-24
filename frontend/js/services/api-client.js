@@ -131,7 +131,7 @@ export const backend = {
   deleteUnit: (unitId) => request(`/api/units/${unitId}`, { method: 'DELETE' }),
   setTopicUnit: (topicId, unitId) => request(`/api/topics/${topicId}/unit`, { method: 'PUT', json: { unit_id: unitId } }),
   moveDocument: (documentId, subjectId) => request(`/api/documents/${documentId}/subject`, { method: 'PUT', json: { subject_id: subjectId } }),
-  saveProfile: (course, semester, name) => request('/api/profile', { method: 'PUT', json: { course, semester, name } }),
+  saveProfile: (course, semester, more = {}) => request('/api/profile', { method: 'PUT', json: { course, semester, ...more } }),   // more: name, field, likes
   profile: () => request('/api/profile'),
   search: (q) => request(`/api/search?q=${encodeURIComponent(q)}`),
   exportData: () => request('/api/me/export'),
@@ -142,6 +142,7 @@ export const backend = {
   renameDocument: (documentId, name) => request(`/api/documents/${documentId}`, { method: 'PUT', json: { name } }),
   renameTopic: (topicId, name) => request(`/api/topics/${topicId}`, { method: 'PUT', json: { name } }),
   removeTopic: (topicId) => request(`/api/topics/${topicId}`, { method: 'DELETE' }),
+  askPhoto: (blob, question, language) => { const form = new FormData(); form.append('file', blob, 'doubt.jpg'); form.append('question', question); form.append('language', language); return request('/api/tutor/ask-photo', { method: 'POST', form }); },
   ask: (question, language, subjectId) => request('/api/tutor/ask', { method: 'POST', json: { question, language, ...(subjectId ? { subject_id: subjectId } : {}) } }),
   /** Test questions without the voice call: stored ones first, topped up by Gemini. Text mode uses these. */
   quizGenerate: (topicId, count) => request('/api/quiz/generate', { method: 'POST', json: { topic_id: topicId, count } }),

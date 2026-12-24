@@ -25,7 +25,7 @@ from google.genai import types
 from app import db
 from app.ai import prompts
 from app.ai.tools import ToolContext, ask_quiz_question, dispatch, tools_for
-from app.domain import echo, language_check
+from app.domain import echo, language_check, wellbeing
 from app.domain.scoring import VIVA_QUESTIONS
 from app.agents import lesson_notes
 from app.services import student_context, study_time, voice_limit
@@ -368,7 +368,10 @@ class LiveTutorSession:
             self.tutor_buf = ""
             if text:
                 self.last_tutor_text = text
-        if text:
+        if text and role == "user" and wellbeing.at_risk(text):   # help on the screen at once; these words are not kept
+            await self.emit({"type": "care", **wellbeing.card(self.language)})
+            await self.emit({"type": "transcript", "role": role, "text": text, "final": True})
+        elif text:
             await asyncio.to_thread(db.execute, "INSERT INTO transcripts (session_id, role, text) VALUES (?, ?, ?)",
                                     (self.session_id, role, text))
             await self.emit({"type": "transcript", "role": role, "text": text, "final": True})

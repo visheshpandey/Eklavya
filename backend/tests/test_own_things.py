@@ -105,7 +105,7 @@ def test_the_profile_keeps_a_name_and_the_data_can_be_downloaded():
     headers, user_id = guest()
     assert client.get("/api/profile", headers=headers).json()["name"] == ""
     client.put("/api/profile", json={"name": "Asha", "course": "BCom", "semester": "2"}, headers=headers)
-    assert client.get("/api/profile", headers=headers).json() == {"name": "Asha", "email": None, "course": "BCom", "semester": "2", "guest": True}
+    assert client.get("/api/profile", headers=headers).json() == {"name": "Asha", "email": None, "course": "BCom", "semester": "2", "field": "", "likes": "", "field_used": "commerce", "guest": True}
     _, topic = notes(user_id)
     flashcards.add_card(user_id, topic, "a", "b")
     data = client.get("/api/me/export", headers=headers).json()

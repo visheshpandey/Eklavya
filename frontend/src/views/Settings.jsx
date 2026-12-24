@@ -11,6 +11,7 @@ import { clearStudy } from '../../js/lib/study-timer.js';
 import { minutesText } from '../../js/lib/study-format.js';
 import { summaryStore, useSummary } from '../study.js';
 import { Icon } from '../ui/Icon.jsx';
+import { FieldSelect } from '../ui/Onboarding.jsx';
 
 const GOALS = [30, 45, 60, 90, 120, 180, 240, 300, 360];
 const changed = () => document.dispatchEvent(new CustomEvent('eklavya:prefs'));
@@ -25,7 +26,7 @@ function About() {
   const save = async (event) => {
     event.preventDefault();
     setBusy(true);
-    try { await backend.saveProfile(form.course, form.semester, form.name); notifier.success(t('set.saved')); } catch (e) { notifier.error(e); }
+    try { await backend.saveProfile(form.course, form.semester, { name: form.name, field: form.field, likes: form.likes }); notifier.success(t('set.saved')); } catch (e) { notifier.error(e); }
     setBusy(false);
   };
   return (
@@ -33,6 +34,8 @@ function About() {
       <label className="auth-field" htmlFor="set-name"><span>{t('set.name')}</span><input id="set-name" className="field" autoComplete="name" {...field('name', 60)} /></label>
       <label className="auth-field" htmlFor="set-course"><span>{t('set.course')}</span><input id="set-course" className="field" placeholder={t('set.courseHint')} {...field('course', 60)} /></label>
       <label className="auth-field" htmlFor="set-year"><span>{t('set.year')}</span><input id="set-year" className="field" {...field('semester', 20)} /></label>
+      <label className="auth-field" htmlFor="set-field"><span>{t('field.label')}</span><FieldSelect id="set-field" value={form.field} onChange={(field) => setForm({ ...form, field })} /></label>
+      <label className="auth-field" htmlFor="set-likes"><span>{t('set.likes')}</span><input id="set-likes" className="field" placeholder={t('set.likesHint')} {...field('likes', 80)} /></label>
       <button className="btn btn-primary" type="submit" disabled={busy}>{t('edit.save')}</button>
     </form>
   );

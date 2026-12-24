@@ -9,7 +9,7 @@ export const VOICE_STATUS = Object.freeze({
 export const SERVER_EVENT = Object.freeze({
   TRANSCRIPT: 'transcript', EMOTION: 'emotion', PHASE: 'phase', QUIZ_QUESTION: 'quiz_question',
   TEST_SUMMARY: 'test_summary', MASTERY: 'mastery', MISSION: 'mission',
-  BOARD: 'board', VIVA_QUESTION: 'viva_question', VIVA_MARK: 'viva_mark', VIVA_REPORT: 'viva_report',
+  BOARD: 'board', CARE: 'care', VIVA_QUESTION: 'viva_question', VIVA_MARK: 'viva_mark', VIVA_REPORT: 'viva_report',
   DEBATE_SCORE: 'debate_score', DEBATE_VERDICT: 'debate_verdict',
   INTERRUPTED: 'interrupted', TURN_COMPLETE: 'turn_complete', ERROR: 'error',
   SESSION: 'session', RECONNECTING: 'reconnecting',

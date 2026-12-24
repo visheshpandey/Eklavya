@@ -1,6 +1,6 @@
 # Eklavya: end-to-end project guide
 
-Snapshot: **2026-12-21**, study timer, study record and the Round 2 basics added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
+Snapshot: **2026-12-21**, study timer, study record and Rounds 2 and 3 added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
 it is deployed and tested, how to run it, what state it is in, and what is still open. It links to the deeper documents where
 those already hold the detail (request and response shapes, voice protocol, product requirements).
 
@@ -26,7 +26,7 @@ Written for: a new engineer, a reviewer or a judge who needs the whole picture w
 
 ## 1. What the product is
 
-**Eklavya is a voice-first study mentor for Indian college students.** A student uploads their own notes (PDF, text, a photo of a
+**Eklavya is a voice-first study mentor for students in India, of any field.** A student uploads their own notes (PDF, text, a photo of a
 page, a YouTube video or a web article). Eklavya splits them into topics, then teaches a chosen topic out loud, in English, Hindi or
 Hinglish, while drawing on a whiteboard. It tests the student by voice, names the specific misconception behind a wrong answer,
 tracks mastery per topic, and plans what to revise next.
@@ -44,6 +44,8 @@ embeddings). There is no fallback model and no canned content: if Gemini fails, 
 | **Today** | Streak, topics due for revision, today's three-step route, cards due, last session. |
 | **Study timer** | Start, pause, stop, by subject and topic: a stopwatch or focus rounds (25+5, 50+10) with a bell, a full-screen clock, rain or soft noise, and a small clock on every page. Works without internet. Today and this week with a daily target; 3 quick questions after a sitting; time can be added or corrected by hand. |
 | **Study record** (Progress) | A diary by day and a weekly report that puts hours next to what improved, to share as a picture or talk through with the voice tutor. In a group, friends see each other's hours only if each one turns it on. |
+| **Any field** | The course or class (and a chosen field) sets the level, question style and examples; no notes are needed, a typed topic is enough; photo of a doubt; a hint first for exercises; written answers of 1 to 20 marks and "Like my paper"; flow, timeline and graph boards. |
+| **Safety** | First-person words about self-harm show helplines (Tele MANAS 14416, Childline 1098, 112) in Ask and in voice, and are not saved. |
 | **Search** | The command menu also looks inside notes, cards, doubts and lesson notes (every typed word must be there). |
 | **Settings** | One page, for guests too: name, course or class, year, language, tutor, theme, sound, daily target, account and reminders, download my data; a guest can delete everything at once. |
 | **Help and terms** | `help.html` and `terms.html` beside the privacy page, in English and Hindi. |
@@ -918,8 +920,8 @@ deadlines are out. It is for students of any field, with no age check and no age
 |---|---|---|
 | 1 | Study timer, today and week, hours next to improvement, diary, weekly report, friends' hours | built and released |
 | 2 | Edit your own cards, files and topics; search inside notes; one settings page; help and terms pages | built and released |
-| 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | next |
-| 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | planned |
+| 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | built and released |
+| 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | next |
 | 5 | Speak Hindi and write English; notes check-up | planned |
 | 6 | Your own voice; group brain; what can I skip | planned |
 
@@ -1027,7 +1029,8 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 | PUT `/api/topics/{id}` | G | `{name}` | `{id, name}` renames the topic |
 | DELETE `/api/topics/{id}` | G | | `{deleted}`; its cards, scores and mistakes go, its notes and study hours stay |
 | GET `/api/search?q=` | G | | `{notes:[{topic_id,topic,document,text}], cards:[{id,topic_id,front,back}], doubts:[{id,question}], lessons:[{id,title}]}`, at most 6 each |
-| GET / PUT `/api/profile` | G | `{course, semester, name?}` | GET: `{name, email, course, semester, guest}` |
+| GET / PUT `/api/profile` | G | `{course, semester, name?, field?, likes?}` | GET: `{name, email, course, semester, field, likes, field_used, guest}` |
+| POST `/api/tutor/ask-photo` | G | multipart `file`, `question?`, `language` | as `/api/tutor/ask`, plus `asked`. An exercise also has `hint`; words about self-harm give `care:{message, helplines}` |
 | GET `/api/me/export` | G | | `{you, data:{table: rows}}` without secrets |
 | POST `/api/me/erase` | guest only | | `{deleted:true}`; an account is deleted with `POST /api/auth/delete` |
 | POST `/api/demo/seed` | G | | `{seeded:true, user_id, document_id, ...}` resets the demo student with the sample notes |

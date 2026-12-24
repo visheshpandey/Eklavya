@@ -5,21 +5,34 @@ import { useSelector, useT } from '../hooks.js';
 import { selectDashboard, selectOnboarding } from '../../js/state/selectors.js';
 import { LANGUAGES, SESSION_MODE } from '../../js/lib/protocol.js';
 import { Icon } from './Icon.jsx';
+import { TopicStart } from './TopicStart.jsx';
+import { FIELDS } from '../../js/lib/fields.js';
 
 const CHOICES = [[LANGUAGES.HINGLISH, 'Hinglish', 'Mix of Hindi and English'], [LANGUAGES.ENGLISH, 'English', 'Simple English'], [LANGUAGES.HINDI, 'हिन्दी', 'शुद्ध हिन्दी']];
 
 const BLANK_SUBJECTS = [{ name: '', date: '' }, { name: '', date: '' }, { name: '', date: '' }];
+
+export function FieldSelect({ id, value, onChange }) {
+  const { t } = useT();
+  return (
+    <select id={id} className="select" aria-label={t('field.label')} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{t('field.guess')}</option>
+      {Object.keys(FIELDS).map((key) => <option key={key} value={key}>{t(`field.${key}`)}</option>)}
+    </select>
+  );
+}
 
 /** Step 2: course, semester, and up to three subjects with exam dates. All optional; nothing is sent when it stays empty. */
 function AboutCourse({ onSave }) {
   const { t } = useT();
   const [course, setCourse] = useState('');
   const [semester, setSemester] = useState('');
+  const [field, setField] = useState('');
   const [rows, setRows] = useState(BLANK_SUBJECTS);
   const edit = (i, key, value) => setRows(rows.map((row, at) => (at === i ? { ...row, [key]: value } : row)));
   onSave.current = async () => {
     try {
-      if (course.trim() || semester.trim()) await backend.saveProfile(course.trim(), semester.trim());
+      if (course.trim() || semester.trim() || field) await backend.saveProfile(course.trim(), semester.trim(), field ? { field } : {});
       for (const row of rows) if (row.name.trim()) await backend.createSubject(row.name.trim(), row.date);
     } catch { /* optional: the student can add subjects on the Notes screen */ }
   };
@@ -29,6 +42,7 @@ function AboutCourse({ onSave }) {
       <div className="onb-about">
         <input className="field" aria-label={t('onb.course')} placeholder={t('onb.course')} maxLength={60} value={course} onChange={(e) => setCourse(e.target.value)} />
         <input className="field" aria-label={t('onb.semester')} placeholder={t('onb.semester')} maxLength={20} value={semester} onChange={(e) => setSemester(e.target.value)} />
+        <FieldSelect id="onb-field" value={field} onChange={setField} />
         {rows.map((row, i) => (
           <div key={i} className="onb-subject">
             <input className="field" aria-label={t('onb.subjectN', { n: i + 1 })} placeholder={t('onb.subjectN', { n: i + 1 })} maxLength={80} value={row.name} onChange={(e) => edit(i, 'name', e.target.value)} />
@@ -60,6 +74,7 @@ export function Onboarding() {
               <div className="onb-choices" role="group" aria-labelledby="onb-title">{CHOICES.map(([value, name, note]) => <button key={value} className="onb-choice" type="button" aria-pressed={language === value} lang={value === 'hindi' ? 'hi' : undefined} onClick={() => store.dispatch(actions.languageChanged(value))}><strong>{name}</strong><span>{note}</span></button>)}</div></>}
             {step === 2 && <AboutCourse onSave={saveAbout} />}
             {step === 3 && <><h2 id="onb-title">{t('onb.notesTitle')}</h2><p className="hint">{hasNotes ? t('onb.haveNotes') : t('onb.notesBody')}</p>
+              {!hasNotes && <TopicStart />}
               {!hasNotes && <div className="onb-actions-row">
                 <button className="btn btn-primary" type="button" onClick={() => finish(() => { showView('library'); setTimeout(() => document.getElementById('file')?.click(), 100); })}><Icon name="upload-simple" size={18} />{t('notes.upload')}</button>
                 <button className="btn btn-secondary" type="button" disabled={busy} aria-busy={busy} onClick={async () => { setBusy(true); await notes.loadDemo(); setBusy(false); }}>{busy ? t('notes.loading') : t('notes.demo')}</button>

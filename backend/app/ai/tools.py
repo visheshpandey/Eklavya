@@ -60,18 +60,18 @@ TOOL_DECLARATIONS = [
     types.FunctionDeclaration(
         name="show_board",
         description=("Put what you are explaining on the student's whiteboard while you say it: a formula, numbered steps, "
-                     "or a small table. Content must come from search_notes results. Call it again with the same title and a "
+                     "a small table, a flow of boxes, a timeline or a line graph. Content must come from search_notes results. Call it again with the same title and a "
                      "new highlight to move through steps."),
         parameters=S(type=T.OBJECT, properties={
-            "kind": S(type=T.STRING, enum=list(boards.KINDS), description="formula, steps or table."),
+            "kind": S(type=T.STRING, enum=list(boards.KINDS), description="formula, steps, table, flow, timeline or graph."),
             "title": S(type=T.STRING, description="Short heading, e.g. 'Precision'."),
             "formula": S(type=T.STRING, description="formula only: e.g. 'Precision = TP / (TP + FP)'."),
             "items": S(type=T.ARRAY, items=S(type=T.STRING),
-                       description="steps: the steps in order. formula: optional 'where' lines, e.g. 'TP = spam correctly caught'."),
+                       description="steps or flow: the steps or boxes in order. formula: optional 'where' lines, e.g. 'TP = spam correctly caught'."),
             "result": S(type=T.STRING, description="formula only, optional: a worked example, e.g. '8 / (8 + 2) = 0.8'."),
             "highlight": S(type=T.INTEGER, description="steps only, optional: the step number you are on now (1-based)."),
-            "headers": S(type=T.ARRAY, items=S(type=T.STRING), description="table only: column headings."),
-            "rows": S(type=T.ARRAY, items=S(type=T.STRING), description="table only: one string per row, cells separated by |."),
+            "headers": S(type=T.ARRAY, items=S(type=T.STRING), description="table: column headings. graph: the x name and the y name."),
+            "rows": S(type=T.ARRAY, items=S(type=T.STRING), description='table: one string per row, cells separated by |. timeline: "when | what". graph: "x | y".'),
         }, required=["kind", "title"])),
     types.FunctionDeclaration(
         name="get_mission",
@@ -215,7 +215,7 @@ async def search_notes(ctx: ToolContext, query: str = "", **_):
         return {"found": False, "message": "Nothing about this in the student's notes. You may answer from your own general knowledge: say once, briefly, that this is not from their notes."}
     if retrieval.is_outline(hits):
         return {"found": True, "only_listed": True,
-                "message": "The notes only list this topic (a syllabus). Teach it from standard college-level knowledge, and say once, "
+                "message": "The notes only list this topic (a syllabus). Teach it from standard knowledge at the student's level, and say once, "
                            "briefly, that the details are not in their notes.",
                 "results": [{"document": h["document"], "topic": h["topic"], "section": h["heading"], "page": h.get("page"), "text": h["text"]} for h in hits]}
     return {"found": True, "results": [

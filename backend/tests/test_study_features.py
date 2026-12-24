@@ -522,7 +522,7 @@ def test_every_persona_keeps_one_language_and_never_assumes_gender():
         assert "WHOLE session" in text and "Never assume the student's gender" in text, name
         assert "karoge/karogi" in text and "{{" not in text, name
     assert "answers_the_question" in prompts["examiner"] and "EXACT question" in prompts["examiner"]
-    assert "false negative is a real positive that was missed" in prompts["debater"] and "Never swap them" in prompts["debater"]
+    assert "Keep paired terms straight" in prompts["debater"] and "Never swap them" in prompts["debater"] and "precision" not in prompts["debater"].split("Keep paired terms")[1]
     revise = build_system_prompt("hinglish", topics, "revise", focus)
     assert "session language in every turn" in revise
 

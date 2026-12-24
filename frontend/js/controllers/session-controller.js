@@ -185,6 +185,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
         onProgress();
         break;
       }
+      case EVENT.CARE: globalThis.document?.dispatchEvent(new CustomEvent('eklavya:care', { detail: event })); break;
       case EVENT.VIVA_QUESTION: watchdog.replied(); store.dispatch(actions.vivaQuestionAsked(stripType(event))); break;
       case EVENT.VIVA_MARK:
         unconfirmed = null;

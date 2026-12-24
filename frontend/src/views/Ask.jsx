@@ -13,6 +13,8 @@ import { reveal } from '../../js/lib/reveal.js';
 import { ASK_MAX, charCount } from '../../js/lib/char-count.js';
 import { Icon } from '../ui/Icon.jsx';
 import { Markdown } from '../ui/Markdown.jsx';
+import { CareBody } from '../ui/CareCard.jsx';
+import { shrinkPhoto } from '../../js/services/photo.js';
 
 const KIND_ICON = { pdf: 'file-pdf', text: 'file-text', photo: 'image', link: 'globe', youtube: 'youtube-logo' };
 const DOUBTS_SHOWN = 5;
@@ -20,6 +22,9 @@ const thread = [];   // this visit's questions and answers, newest first: kept w
 
 function Answer({ item, onFollow }) {
   const { t, language } = useT();
+  const [shown, setShown] = useState(false);
+  if (item.care) return <div className="answer"><CareBody card={item.care} /></div>;
+  const hidden = Boolean(item.hint) && !shown;   // an exercise: the nudge first, the solution on a tap
   if (item.pending) return <div className="answer"><p className="mono">{item.question}</p><p className="ask-wait" role="status">{t('ask.looking')}</p></div>;
   if (item.error) return <div className="answer"><p className="mono">{item.question}</p><p className="auth-error" role="alert">{item.error}</p></div>;
   const { text, tone, tip } = matchLabel(item.match, language);
@@ -27,7 +32,8 @@ function Answer({ item, onFollow }) {
     <div className="answer" role="article" aria-label={`Answer to: ${item.question}`} tabIndex={-1}>
       <div className="ahead"><span className={`strength${tone}`} title={tip} tabIndex={0}>{text}</span><span className="mono">{t('ask.searched', { n: item.searched ?? 0, ms: item.ms ?? 0 })}</span></div>
       <p className="mono">{item.question}</p>
-      <Markdown className="md" text={item.answer} />
+      {item.hint && <div className="ask-hint"><b>{t('ask.tryFirst')}</b><Markdown className="md" text={item.hint} /></div>}
+      {hidden ? <button className="btn btn-secondary" type="button" onClick={() => setShown(true)}>{t('ask.showAnswer')}</button> : <Markdown className="md" text={item.answer} />}
       {item.from_syllabus && <p className="hint ask-note">Your notes only list this topic, so this explanation is from general knowledge. The passage below is where your syllabus names it.</p>}
       {item.fallback && <p className="hint ask-note">Answered from your notes only: the AI helper was busy, so this is the closest passage of your notes.</p>}
       {item.follow_up_question && <button className="chip-action" type="button" onClick={() => onFollow(item.follow_up_question)}>{item.follow_up_question}</button>}
@@ -78,12 +84,16 @@ export default function Ask() {
   useEffect(() => { const timer = setTimeout(() => load(query), query ? 250 : 0); return () => clearTimeout(timer); }, [query, load]);
 
   const fill = (text) => { setDraft(text); input.current?.focus(); };
-  const run = async (question) => {
+  const camera = useRef(null);
+  const run = async (question, send) => {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setDraft(''); setError('');
     const entry = { question, pending: true };
     thread.unshift(entry); redraw();
-    try { Object.assign(entry, await backend.ask(question, languageRef.current, scopeRef.current ? Number(scopeRef.current) : null), { pending: false }); }
+    try {
+      const out = await (send ? send() : backend.ask(question, languageRef.current, scopeRef.current ? Number(scopeRef.current) : null));
+      Object.assign(entry, out, { pending: false, question: out.asked ?? question });
+    }
     catch (failure) { Object.assign(entry, { pending: false, error: failure.message }); }
     busyRef.current = false; setBusy(false); redraw();
     load(query);
@@ -96,6 +106,15 @@ export default function Ask() {
     return () => document.removeEventListener('eklavya:find-doubt', show);
   }, []);
   useEffect(() => { if (bus.askQuestion) { const q = bus.askQuestion; bus.askQuestion = null; run(q); } }, []);
+
+  const photo = (file) => {
+    if (!file) return;
+    const typed = draft.trim();
+    run(typed || t('ask.photoQuestion'), async () => {
+      const small = await shrinkPhoto(file);
+      return backend.askPhoto(await (await fetch(small.previewUrl)).blob(), typed, languageRef.current);
+    });
+  };
 
   const submit = (event) => {
     event.preventDefault();
@@ -153,6 +172,8 @@ export default function Ask() {
                 <div className="cact">
                   {dictation.available() && <button id="ask-mic" className={`btn btn-secondary ask-mic${listening ? ' on' : ''}`} type="button" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak your question'} disabled={busy}
                     onClick={() => (dictation.listening() ? dictation.stop() : dictation.start(draft))}><Icon name="microphone" size={20} /></button>}
+                  <button className="btn btn-secondary ask-mic" type="button" aria-label={t('ask.photo')} title={t('ask.photo')} disabled={busy} onClick={() => camera.current.click()}><Icon name="image" size={20} /></button>
+                  <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label={t('ask.photo')} onChange={(e) => { const [file] = e.target.files; e.target.value = ''; photo(file); }} />
                   <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? t('ask.asking') : t('ask.send')}</button>
                 </div>
               </div>

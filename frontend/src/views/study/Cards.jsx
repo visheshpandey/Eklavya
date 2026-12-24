@@ -61,6 +61,26 @@ function Formula({ text, className }) {
   );
 }
 
+/** A line graph drawn from [[x label, y], ...]. */
+function Graph({ board }) {
+  const values = board.points.map((p) => p[1]);
+  const low = Math.min(0, ...values);
+  const span = Math.max(...values) - low || 1;
+  const x = (i) => 30 + (i * 270) / (board.points.length - 1);
+  const y = (v) => 140 - ((v - low) / span) * 120;
+  const [xName, yName] = board.headers;
+  return (
+    <figure className="board-graph">
+      <svg viewBox="0 0 320 170" role="img" aria-label={board.points.map(([label, v]) => `${label}: ${v}`).join(', ')}>
+        <line className="axis" x1="30" y1="140" x2="305" y2="140" /><line className="axis" x1="30" y1="14" x2="30" y2="140" />
+        <polyline className="line" points={board.points.map((p, i) => `${x(i)},${y(p[1])}`).join(' ')} />
+        {board.points.map(([label, v], i) => <g key={i}><circle cx={x(i)} cy={y(v)} r="3.5" /><text x={x(i)} y={y(v) - 8} textAnchor="middle">{v}</text><text x={x(i)} y="156" textAnchor="middle">{label}</text></g>)}
+      </svg>
+      {(xName || yName) && <figcaption>{[yName, xName].filter(Boolean).join(' · ')}</figcaption>}
+    </figure>
+  );
+}
+
 function BoardBody({ board }) {
   if (board.kind === 'formula') {
     return <><Formula text={board.formula} className="formula" />{board.items.length > 0 && <ul className="board-where" aria-label="Where">{board.items.map((l) => <li key={l}>{l}</li>)}</ul>}{board.result && <div className="board-result"><span className="board-label">Example</span><Formula text={board.result} className="formula formula-sm" /></div>}</>;
@@ -68,6 +88,13 @@ function BoardBody({ board }) {
   if (board.kind === 'steps') {
     return <ol className="board-steps">{board.items.map((step, i) => { const n = i + 1; const state = !board.highlight ? '' : n < board.highlight ? ' is-done' : n === board.highlight ? ' is-now' : ''; return <li key={i} className={`board-step${state}`} aria-current={n === board.highlight ? 'step' : undefined}><span className="step-num" aria-hidden="true">{n}</span><span>{step}</span></li>; })}</ol>;
   }
+  if (board.kind === 'flow') {
+    return <ol className="board-flow">{board.items.map((item, i) => <li key={i}>{item}</li>)}</ol>;
+  }
+  if (board.kind === 'timeline') {
+    return <ol className="board-timeline">{board.rows.map(([when, what], i) => <li key={i}><b>{when}</b><span>{what}</span></li>)}</ol>;
+  }
+  if (board.kind === 'graph') return <Graph board={board} />;
   if (board.kind !== 'table') return null;
   return <div className="board-table-wrap"><table className="board-table"><thead><tr>{board.headers.map((h, i) => (h ? <th key={i} scope="col">{h}</th> : <td key={i} />))}</tr></thead><tbody>{board.rows.map((row, r) => <tr key={r}>{row.map((cell, i) => (i === 0 ? <th key={i} scope="row">{cell}</th> : <td key={i}>{cell}</td>))}</tr>)}</tbody></table></div>;
 }

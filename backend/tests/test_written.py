@@ -34,6 +34,12 @@ def fake(monkeypatch):
                 {"question": "Define normalization.", "marks": 2, "topic": "Normal forms"},
                 {"question": "Explain 1NF, 2NF and 3NF with examples.", "marks": 10, "topic": "Normal forms"},
                 {"question": "What is a join?", "marks": 2, "topic": "Joins and keys"}]}}
+        if "Return JSON: {\"questions\"" in prompt:   # a whole paper: the missing questions of one marks value in one go
+            count = int(prompt.split("Write exactly ")[1].split()[0])
+            topic = int(prompt.split("in this order: ")[1].split(",")[0].split(".")[0])
+            marks = int(prompt.split("different ")[1].split("-mark")[0])
+            return {"success": True, "data": {"questions": [{"topic": topic, "question": f"Why normalize a table? ({marks}, {i})", "points": POINTS,
+                                                             "model_answer": "To cut redundancy."} for i in range(count)]}}
         if "Return JSON: {\"question\"" in prompt:
             return {"success": True, "data": {"question": "Why normalize a table?", "points": POINTS, "model_answer": "To cut redundancy and keep data consistent."}}
         if "Marking points" in prompt:

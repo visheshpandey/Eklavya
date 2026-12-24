@@ -22,3 +22,24 @@
 .name-row .field { flex: 1 1 180px; min-width: 0; }
 .name-confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .name-confirm p { flex-basis: 100%; margin: 0; }
+
+/* Typing a topic, the hint on an exercise, the helpline card, and the whiteboard's diagrams. */
+.topic-start { display: grid; gap: 8px; margin: 12px 0; }
+.topic-start-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.topic-start-row .field { flex: 1 1 200px; min-width: 0; }
+.topic-start .chips { margin-top: 0; }
+.ask-hint { border-left: 3px solid var(--terracotta); padding-left: 12px; margin: 8px 0; }
+.care-card ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+.care-card a { justify-content: center; width: 100%; }
+.board-flow { list-style: none; margin: 0; padding: 0; display: grid; justify-items: center; gap: 4px; }
+.board-flow li { border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 14px; text-align: center; overflow-wrap: anywhere; }
+.board-flow li + li::before { content: '↓'; display: block; margin: -4px 0 4px; color: var(--ink-2); }
+.board-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line-strong); display: grid; gap: 12px; }
+.board-timeline li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.board-graph { margin: 0; }
+.board-graph svg { width: 100%; height: auto; max-width: 420px; }
+.board-graph .axis { stroke: var(--line-strong); }
+.board-graph .line { fill: none; stroke: var(--accent-text); stroke-width: 2; }
+.board-graph circle { fill: var(--accent-text); }
+.board-graph text { fill: var(--ink-2); font-size: 13px; }
+.board-graph figcaption { color: var(--ink-2); }

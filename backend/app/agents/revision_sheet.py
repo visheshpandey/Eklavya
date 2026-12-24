@@ -14,7 +14,7 @@ from app.errors import LLMError
 from app.services import subjects as subject_service
 
 log = logging.getLogger(__name__)
-SYSTEM = "You write one-page revision sheets for college students from their notes. Return JSON only."
+SYSTEM = "You write one-page revision sheets for students from their notes. Return JSON only."
 MAX_NOTES_CHARS = 9000
 MAX_ASKED = 6
 

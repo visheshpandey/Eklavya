@@ -2,8 +2,9 @@
 from fastapi import APIRouter
 
 from app import auth, db
+from app.domain.fields import FIELDS
 from app.api.schemas import DocumentSubject, ProfileChange, SubjectChange, SubjectCreate, TopicUnit, UnitName
-from app.services import study_plan, subjects
+from app.services import learner, study_plan, subjects
 
 router = APIRouter()
 
@@ -63,15 +64,20 @@ def move_document(document_id: int, req: DocumentSubject, user_id: int = auth.Cu
 
 @router.get("/api/profile")
 def get_profile(user_id: int = auth.CurrentUser):
-    row = db.one("SELECT name, email, course, semester, guest_since FROM users WHERE id = ?", (user_id,)) or {}
+    row = db.one("SELECT name, email, course, semester, field, likes, guest_since FROM users WHERE id = ?", (user_id,)) or {}
     guest = bool(row.get("guest_since")) or not row.get("email")
     return {"name": "" if guest and row.get("name") in ("Guest", "Demo student") else row.get("name") or "", "email": row.get("email"),
-            "course": row.get("course") or "", "semester": row.get("semester") or "", "guest": guest}
+            "course": row.get("course") or "", "semester": row.get("semester") or "", "field": row.get("field") or "",
+            "likes": row.get("likes") or "", "field_used": learner.field_of(user_id) or "", "guest": guest}
 
 
 @router.put("/api/profile")
 def set_profile(req: ProfileChange, user_id: int = auth.CurrentUser):
     subjects.set_profile(user_id, req.course, req.semester)
+    if req.field is not None:
+        db.execute("UPDATE users SET field = ? WHERE id = ?", (req.field if req.field in FIELDS else None, user_id))
+    if req.likes is not None:
+        db.execute("UPDATE users SET likes = ? WHERE id = ?", (" ".join(req.likes.split())[:80] or None, user_id))
     if req.name is not None and req.name.strip():
         db.execute("UPDATE users SET name = ? WHERE id = ?", (" ".join(req.name.split())[:60], user_id))
     if req.minutes_per_day is not None:
