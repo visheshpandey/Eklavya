@@ -187,6 +187,10 @@ CREATE TABLE IF NOT EXISTS challenge_attempts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, challenge_id INTEGER, user_id INTEGER, correct INTEGER, total INTEGER,
     seconds INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(challenge_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS study_times (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, subject_id INTEGER, topic_id INTEGER, kind TEXT,
+    started_at TEXT, ended_at TEXT, client_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 # Columns added after the first release: (table, column, type). init_db adds any that an older database lacks.
@@ -213,6 +217,10 @@ MIGRATIONS = (
     ("documents", "copied_from", "INTEGER"),          # notes added from a study group: the original document
     ("documents", "source_kind", "TEXT"),             # pdf | text | photo | link | youtube (the little icon next to a source)
     ("documents", "source_url", "TEXT"),              # the normalised address of an imported link, so the same page is never added twice
+    ("users", "study_goal_minutes", "INTEGER"),       # the study timer's daily target (the exam planner keeps daily_study_minutes)
+    ("users", "studying_since", "TEXT"),              # the timer is running since then (UTC), for "studying now" in groups
+    ("group_members", "share_hours", "INTEGER"),      # this member shows their study time to the group (NULL/0 = no)
+    ("misconceptions", "resolved_at", "TEXT"),        # when a mistake was cleared, for the weekly report
 )
 
 
@@ -345,6 +353,8 @@ def init_db():
                 if column not in existing:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_users_email ON users(email)")   # NULL emails (the demo student) never collide
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_study_times_client ON study_times(user_id, client_id)")   # a stretch is saved once
+        c.execute("CREATE INDEX IF NOT EXISTS ix_study_times_user ON study_times(user_id, started_at)")
     ensure_user(settings.demo_user_id)   # reserve the demo id so a new account can never be given it
     if PG:   # the demo row was inserted with an explicit id: move the sequence past it
         with get_conn() as c:

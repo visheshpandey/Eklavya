@@ -8,7 +8,7 @@ from app import db
 from app.agents import misconception
 from app.agents.logger import log_agent
 from app.domain.mastery import severity_for, update_mastery
-from app.services import access
+from app.services import access, study_time
 
 # speech recognisers often write letters as words
 SPOKEN_LETTERS = {"ay": "A", "eh": "A", "bee": "B", "be": "B", "see": "C", "sea": "C", "dee": "D"}
@@ -47,7 +47,7 @@ def parse_choice(answer: str, options):
     return best if best_score >= 0.6 else None
 
 
-def grade(user_id: int, question_id: int, student_answer: str, confidence: float = None, retry_of: dict = None):
+def grade(user_id: int, question_id: int, student_answer: str, confidence: float = None, retry_of: dict = None, timed: bool = True):
     """Grade one answer. ``retry_of`` = {attempt_id, mastery_before} when the student answers the same question again
     in the same session (after a hint or a follow-up): only the final answer counts, so mastery is computed from the
     value before the first try and the earlier attempt row is replaced instead of a new one being added."""
@@ -95,6 +95,8 @@ def grade(user_id: int, question_id: int, student_answer: str, confidence: float
             " confidence, mastery_before, mastery_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (user_id, topic_id, question_id, q["question"], student_answer, int(is_correct), confidence, before, after))
 
+    if timed:   # the time spent on tests counts in the study record (a mock exam counts its whole sitting instead)
+        study_time.touch(user_id, "test", topic_id)
     resolved = _resolve(user_id, topic_id, question_id) if is_correct else 0   # after the attempt is saved: it counts too
     topic = db.one("SELECT topic_name FROM topics WHERE id = ?", (topic_id,))["topic_name"]
     if is_correct:
@@ -121,7 +123,7 @@ def _resolve(user_id: int, topic_id: int, question_id: int) -> int:
     topic since. One right answer about something else in the topic does not show it is gone."""
     with db.get_conn() as c:
         cur = c.execute(
-            "UPDATE misconceptions SET resolved = 1 WHERE user_id = ? AND topic_id = ? AND resolved = 0 AND (question_id = ? OR "
+            "UPDATE misconceptions SET resolved = 1, resolved_at = CURRENT_TIMESTAMP WHERE user_id = ? AND topic_id = ? AND resolved = 0 AND (question_id = ? OR "
             "(SELECT COUNT(DISTINCT a.question_id) FROM quiz_attempts a WHERE a.user_id = misconceptions.user_id "
             "AND a.topic_id = misconceptions.topic_id AND a.is_correct = 1 AND a.answered_at >= misconceptions.detected_at) >= ?)",
             (user_id, topic_id, question_id, CLEARED_BY_OTHERS))

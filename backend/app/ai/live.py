@@ -28,7 +28,7 @@ from app.ai.tools import ToolContext, ask_quiz_question, dispatch, tools_for
 from app.domain import echo, language_check
 from app.domain.scoring import VIVA_QUESTIONS
 from app.agents import lesson_notes
-from app.services import student_context, voice_limit
+from app.services import student_context, study_time, voice_limit
 from app.config import settings
 
 log = logging.getLogger(__name__)
@@ -179,8 +179,12 @@ def voice_for(tutor: str) -> str:
     return TUTORS.get(tutor, TUTORS["mentor"])["voice"] or settings.live_voice
 
 
-def opening_message(language: str, mode: str, focus_topic: Optional[dict]) -> str:
+def opening_message(language: str, mode: str, focus_topic: Optional[dict], about: str = "") -> str:
     lang = LANGUAGE_NAMES.get(language, "Hinglish")
+    if about == "week" and mode == "free":
+        return (f'[The student wants to talk about their study week. Greet them in {lang} in one line, then, like a mentor, say in plain '
+                'words how the week went, using the week\'s numbers in your notes about them: one thing that went well and one thing to '
+                'do differently. Then ask one short question about it and listen. Never read every number out.]')
     if focus_topic and mode == "debate":
         return (f'[The student wants to debate "{focus_topic["topic_name"]}" with you. Say one short, friendly, competitive line in {lang}, '
                 'then give your opening statement right away.]')
@@ -287,8 +291,9 @@ async def default_connect(system_prompt: str, tools=None, voice: Optional[str] =
 class LiveTutorSession:
     def __init__(self, ws: WebSocket, user_id: int, language: str, document_id: Optional[int],
                  topics: list, connect=None, mode: str = "free", focus_topic: Optional[dict] = None,
-                 debate: Optional[dict] = None, tutor: str = "mentor"):
+                 debate: Optional[dict] = None, tutor: str = "mentor", about: str = ""):
         self.ws, self.user_id, self.language = ws, user_id, language
+        self.about = about   # "week": a talk about the student's study week
         self.tutor = tutor if tutor in TUTORS else "mentor"
         self.topics = topics
         self.mode, self.focus_topic, self.debate = mode, focus_topic, debate   # debate: {"side": "for"|"against", "motion": str}
@@ -518,8 +523,10 @@ class LiveTutorSession:
         sql, args = "UPDATE voice_sessions SET ended_at = CURRENT_TIMESTAMP, turns = ? WHERE id = ?", (self.turns, self.session_id)
         try:
             await asyncio.to_thread(db.execute, sql, args)   # normally off the event loop, which also answers every voice socket
+            await asyncio.to_thread(study_time.add_voice, self.user_id, self.session_id)
         except RuntimeError:   # the executor is already shutting down (server stopping): write it directly, it is one tiny UPDATE
             db.execute(sql, args)
+            study_time.add_voice(self.user_id, self.session_id)
         if self.turns >= lesson_notes.MIN_TURNS and self.session_id:   # the notes are written after the call has closed, so they never slow the voice
             task = asyncio.create_task(asyncio.to_thread(lesson_notes.write_quietly, self.user_id, self.session_id))
             _BACKGROUND.add(task)
@@ -589,7 +596,7 @@ class LiveTutorSession:
                                      "style": self.debate.get("style", "tough")})
                 elif self.focus_topic and self.mode in ("viva", "revise"):
                     await self.emit({"type": "phase", "phase": self.mode, "topic": self.focus_topic["topic_name"]})
-                await session.send_realtime_input(text=opening_message(self.language, self.mode, self.focus_topic))
+                await session.send_realtime_input(text=opening_message(self.language, self.mode, self.focus_topic, self.about))
             remaining = max(1.0, min(settings.session_cap_seconds, self.time_allowed) - (time.monotonic() - self.started))
             tasks = [asyncio.create_task(self._gemini_to_browser(session)),
                      asyncio.create_task(self._browser_to_gemini(session)),
@@ -627,7 +634,7 @@ class LiveTutorSession:
 
     async def run(self):
         self.time_allowed = await asyncio.to_thread(self._seconds_allowed)
-        self.student_note = await asyncio.to_thread(student_context.note, self.user_id, self.mode)
+        self.student_note = await asyncio.to_thread(student_context.note, self.user_id, self.mode, self.about)
         self.session_id = await asyncio.to_thread(
             db.execute, "INSERT INTO voice_sessions (user_id, mode, language, study_mode, topic_id) VALUES (?, ?, ?, ?, ?)",
             (self.user_id, "gemini-live", self.language, self.mode, self.focus_topic["id"] if self.focus_topic else None))

@@ -14,7 +14,7 @@ from app import db
 from app.agents import evaluation, quiz
 from app.agents.logger import log_agent
 from app.errors import BadRequestError, NotFoundError
-from app.services import subjects
+from app.services import study_time, subjects
 
 MAX_TOP_UPS = 3          # topics Gemini writes new questions for when an exam starts (all at the same time)
 TOP_UP_SECONDS = 40      # an exam never waits longer than this for new questions: it starts with what is ready
@@ -116,10 +116,12 @@ def submit(user_id: int, exam_id: int, answers: dict) -> dict:
                 conn.execute("UPDATE mock_exam_items SET answer = ?, is_correct = ? WHERE id = ?", (letter, int(right), item["id"]))
     if not claimed:   # handed in twice at once: the first one counts
         return report(user_id, exam_id)
+    if chosen:   # a paper handed in untouched is not study time
+        study_time.add_mock(user_id, exam, seconds)
     for item, letter, _ in marked:   # then what the answers say about the student: mastery and mistakes
         if letter and db.one("SELECT id FROM quiz_questions WHERE id = ?", (item["question_id"],)):
             try:
-                evaluation.grade(user_id, item["question_id"], letter, confidence=0.6)
+                evaluation.grade(user_id, item["question_id"], letter, confidence=0.6, timed=False)
             except Exception:  # noqa: BLE001 - the mark is saved; this question just does not move mastery
                 log.warning("Mock exam %s: could not record question %s", exam_id, item["question_id"], exc_info=True)
     log_agent(user_id, "mock_exam", f"Mock exam handed in after {seconds // 60} min" + (" (too late, not graded)" if late else ""),

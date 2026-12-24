@@ -11,6 +11,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app import db
 from app.config import settings
+from app.domain import study_time as time_math
+
+STREAK_SECONDS = 15 * 60   # this much study time in a day keeps the streak, like an answered question does
 
 _request_zone: ContextVar = ContextVar("request_zone", default=None)
 
@@ -57,8 +60,17 @@ def topics_with_progress(user_id: int):
 
 
 def active_days(user_id: int) -> set:
-    """Local days on which the student answered a question or talked to the tutor."""
+    """Local days on which the student answered a question, rated a card, wrote an answer, talked to the tutor, or studied
+    for 15 minutes or more by the study record."""
     stamps = [r["t"] for r in db.query("SELECT answered_at AS t FROM quiz_attempts WHERE user_id = ?", (user_id,))]
     stamps += [r["t"] for r in db.query("SELECT started_at AS t FROM voice_sessions WHERE user_id = ? AND turns > 0", (user_id,))]
     stamps += [r["t"] for r in db.query("SELECT reviewed_at AS t FROM flashcards WHERE user_id = ? AND reviewed_at IS NOT NULL", (user_id,))]
-    return {d for d in (local_date(s) for s in stamps) if d}
+    stamps += [r["t"] for r in db.query("SELECT created_at AS t FROM written_attempts WHERE user_id = ?", (user_id,))]
+    studied = [{"kind": r["kind"], "start": _utc(r["started_at"]), "end": _utc(r["ended_at"])}
+               for r in db.query("SELECT kind, started_at, ended_at FROM study_times WHERE user_id = ?", (user_id,))]
+    days = {day for day, pieces in time_math.by_day(studied, current_zone()).items() if time_math.seconds(pieces) >= STREAK_SECONDS}
+    return days | {d for d in (local_date(s) for s in stamps) if d}
+
+
+def _utc(timestamp: str) -> datetime:
+    return datetime.fromisoformat(timestamp.replace(" ", "T")).replace(tzinfo=timezone.utc)

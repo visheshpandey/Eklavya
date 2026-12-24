@@ -1,6 +1,6 @@
 # Eklavya: end-to-end project guide
 
-Snapshot: **2026-12-21**. This is the one document to read first. It covers what the product does, how the system is built, how
+Snapshot: **2026-12-21**, study timer and study record added **2026-12-24** (section 12B). This is the one document to read first. It covers what the product does, how the system is built, how
 it is deployed and tested, how to run it, what state it is in, and what is still open. It links to the deeper documents where
 those already hold the detail (request and response shapes, voice protocol, product requirements).
 
@@ -42,6 +42,8 @@ embeddings). There is no fallback model and no canned content: if Gemini fails, 
 | **Study room (voice)** | Learn, test, revise, viva, debate and free conversation. Barge-in, live captions, a whiteboard of formulas, steps and tables, photo during a call, dropped-call recovery. Two personalities: mentor (calm) and senior (upbeat). |
 | **Ask** | Typed questions answered from the notes, with the passages used shown and highlighted. Each question is saved as a searchable "doubt". |
 | **Today** | Streak, topics due for revision, today's three-step route, cards due, last session. |
+| **Study timer** | Start, pause, stop, by subject and topic: a stopwatch or focus rounds (25+5, 50+10) with a bell, a full-screen clock, rain or soft noise, and a small clock on every page. Works without internet. Today and this week with a daily target; 3 quick questions after a sitting; time can be added or corrected by hand. |
+| **Study record** (Progress) | A diary by day and a weekly report that puts hours next to what improved, to share as a picture or talk through with the voice tutor. In a group, friends see each other's hours only if each one turns it on. |
 | **Exam planner** | Exam date and minutes per day give a day-by-day plan; the plan re-adjusts when days are missed. |
 | **Progress** | Mastery per topic, mastery over time, misconceptions (open and fixed), recent answers, "why the tutor did that" log, concept map of linked topics, badges. |
 | **Flashcards** | Made from notes and from the student's own mistakes; spaced repetition with Leitner boxes; a practice mock round that does not change the schedule. |
@@ -419,7 +421,8 @@ erDiagram
 ```
 
 Tables not drawn: `learner_state`, `mastery_events`, `agent_logs`, `study_missions`, `password_resets`, `push_subscriptions`,
-`feedback`, `ask_timings`, `vivas`, `viva_answers`, `debates`, `debate_rounds`, `group_members`.
+`feedback`, `ask_timings`, `vivas`, `viva_answers`, `debates`, `debate_rounds`, `group_members`, `study_times` (stretches of study
+time; deleting a file or a subject only clears the link, so the hours stay).
 
 Data rules: timestamps are UTC text, and the API turns them into the student's calendar day with `X-Timezone`; passwords are scrypt
 hashes; reset tokens are stored hashed with a 30-minute expiry; challenge answers never leave the server until the student has played.
@@ -642,9 +645,15 @@ Defined in `backend/app/db.py`. Timestamps are UTC text; the API converts them t
 | Learning | `learner_mastery`, `misconceptions`, `quiz_questions`, `quiz_attempts`, `study_missions`, `learner_state`, `mastery_events`, `agent_logs`, `ask_timings`, `doubts` |
 | Voice | `voice_sessions`, `transcripts`, `boards`, `vivas`, `viva_answers`, `debates`, `debate_rounds` |
 | Practice | `flashcards`, `mock_exams`, `mock_exam_items` |
-| Social | `study_groups`, `group_members`, `group_documents`, `challenges`, `challenge_attempts` |
+| Study time | `study_times` (one row per stretch: kind, start, end, subject and topic) |
+| Social | `study_groups`, `group_members` (with `share_hours`), `group_documents`, `challenges`, `challenge_attempts` |
 
-Deleting a document also deletes the progress on its topics. Deleting an account erases everything the student owns.
+Deleting a document also deletes the progress on its topics, but never study hours: they only lose the link. Deleting an account
+erases everything the student owns.
+
+**Study time** (`domain/study_time.py`, `services/study_time.py`): the timer's stretches arrive with their own ids, so a resend adds
+nothing. Voice lessons, tests, cards, written answers, challenges and mock exams add their time by themselves. Overlapping minutes
+count once (hand-added time is added as it is), and days are the student's own (`X-Timezone`).
 
 ---
 
@@ -662,7 +671,8 @@ Full request and response shapes are in Appendix A (section 5 there). The table 
 | Quiz and flashcards | `POST /api/quiz/generate`, `POST /api/quiz/submit`, `GET /api/flashcards`, `POST /api/flashcards/generate`, `GET /api/flashcards/due`, `POST /api/flashcards/{id}/review`, `POST /api/flashcards/reset` | G |
 | Ask | `POST /api/tutor/ask`, `GET /api/doubts`, `DELETE /api/doubts/{id}`, `DELETE /api/doubts` | G |
 | Mock exam and badges | `POST /api/mock-exam/start`, `POST /api/mock-exam/{id}/submit`, `GET /api/mock-exam/{id}`, `GET /api/mock-exams`, `GET /api/badges` | G |
-| Groups | `GET`, `POST /api/groups`, `POST /api/groups/join`, `GET /api/groups/{id}`, `DELETE /api/groups/{id}/members/me`, `POST` and `DELETE /api/groups/{id}/notes...`, `POST /api/groups/{id}/notes/{doc}/add` | U |
+| Groups | `GET`, `POST /api/groups`, `POST /api/groups/join`, `GET /api/groups/{id}`, `DELETE /api/groups/{id}/members/me`, `POST` and `DELETE /api/groups/{id}/notes...`, `POST /api/groups/{id}/notes/{doc}/add`, `PUT /api/groups/{id}/share-hours` | U |
+| Study time | `GET`, `POST /api/study-time`, `POST /api/study-time/by-hand`, `PUT /api/study-time/goal`, `GET /api/study-time/month`, `/day`, `/week`, `PUT` and `DELETE /api/study-time/{id}` | G |
 | Challenges | `GET`, `POST /api/challenges`, `GET /api/challenges/{code}`, `POST /api/challenges/{code}/play`, `GET /api/challenges/{code}/result` | U |
 | Feedback and demo | `POST /api/feedback`, `GET /api/feedback/mine`, `GET /api/feedback/summary`, `GET /api/demo/circle`, `GET /api/behind-the-scenes` | mixed |
 | Live dashboard | `GET /api/live` (anonymous totals and activity, no names) | none |
@@ -708,6 +718,9 @@ only HTTP code), `controllers/session-controller.js` (voice session logic, text-
 * `src/ui/`: rail, top bar, tabs (keyboard and phone bar), banner and toasts, the sign-in, account and command-menu dialogs, onboarding, tour, feedback, icon.
 * `src/views/`: one file per section (`Today`, `Study`, `Ask`, `Library`, `Flashcards`, `Progress`, `Groups`); the biggest two keep their parts in the `study/` and `progress/` folders.
 * `src/tabs.js`: the list of sections shown in the rail and the phone bar.
+* The study timer runs on the phone: its rules and the queue of finished time are plain functions in `js/lib/study-timer.js`
+  (time is worked out from the start moment), shared state in `src/study.js`, screens in `src/ui/StudyTimer.jsx` and
+  `src/views/progress/StudyRecord.jsx`.
 
 ### 6.3 What was checked after the switch (2026-12-13)
 
@@ -892,6 +905,26 @@ second Gemini key, removing unused server addresses, Play Store.
 
 ---
 
+## 12B. Six rounds (decided 2026-12-23)
+
+Eklavya is a self mentor: a function goes in only if it helps a student learn on their own, so timetables, attendance and
+deadlines are out. It is for students of any field, with no age check and no age text. Each round is released on its own.
+
+| Round | What | State |
+|---|---|---|
+| 1 | Study timer, today and week, hours next to improvement, diary, weekly report, friends' hours | built and released |
+| 2 | Edit your own cards, files and topics; search inside notes; one settings page; help and terms pages | next |
+| 3 | Fit any field: field-aware prompts and question styles, marks 1 to 20, diagrams, photo doubts, safety lines | planned |
+| 4 | My Twin (find the mistakes in "your" answer) and Real case (talk your chapter as a person) | planned |
+| 5 | Speak Hindi and write English; notes check-up | planned |
+| 6 | Your own voice; group brain; what can I skip | planned |
+
+Checked for round 1: backend and frontend tests; the timer in real Chrome at phone width, in English and Hindi (closed tab, two
+tabs, no internet, server asleep, forgotten timer, across midnight, sign-out). Not checked: the bell with a locked phone (a web
+page cannot ring then), and a real voice call counted into the study time (the server tests cover the overlap).
+
+---
+
 ## 13. Decisions that are settled
 
 * One AI vendor (Gemini) for text, voice, vision and embeddings. No fallback content.
@@ -1024,6 +1057,15 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 | GET `/api/doubts?q=` | G | | `{doubts:[{id,question,answer,follow_up,topic,grounded,created_at}], total, query}` every word of `q` must match |
 | DELETE `/api/doubts/{id}`, DELETE `/api/doubts` | G | | `{deleted}` / `{cleared}` |
 
+#### 5.6A Study time (all G)
+| GET `/api/study-time` | | today and this week: `{date, goal_minutes, today:{minutes, subjects}, week:{days:[7 of {date,minutes}], minutes, subjects, last_week_minutes (same days)}, last_week_total}` |
+|---|---|---|
+| POST `/api/study-time` | `{now, stretches:[{id,start,end,subject_id?,topic_id?}], live?}` | `{saved:[ids], refused:[ids]}`; `live` tells groups whether the clock is running |
+| POST `/api/study-time/by-hand` | `{day, minutes, subject_id?, topic_id?}` | same as GET (only the last 60 days) |
+| PUT `/api/study-time/goal` | `{minutes 15-960}` | same as GET |
+| GET `/api/study-time/month?month=` · `/day?day=` · `/week?start=` | | the diary and the weekly report |
+| PUT, DELETE `/api/study-time/{id}` | `{minutes}` | change or delete a timer or hand entry |
+
 #### 5.7 Mock exam, badges
 | POST `/api/mock-exam/start` | G | `{count 3-30, minutes 3-90}` | `{exam_id, minutes, total, questions:[{position,question_id,topic,question,options}]}` weakest topics first |
 |---|---|---|---|
@@ -1053,7 +1095,7 @@ Copied from the handoff (`PROJECT_HANDOFF.md`, sections 4 to 8 and 10, dated 202
 #### 6.1 Connect
 `ws(s)://<api>/ws/voice?token=<token>&lang=hinglish&tutor=mentor|senior&mode=free|learn|test|revise|viva|debate&topic_id=N`
 plus for debates `&side=for|against&motion=<up to 200 chars>&style=tough|friendly` (`side` is the side **Eklavya** argues), and `&resume=<id>` to
-pick a dropped call up again. No `token` means the demo student. Modes other than `free` need `topic_id`. The student needs notes first.
+pick a dropped call up again. `&about=week` (with `tz`) starts a free talk about the student's study week. No `token` means the demo student. Modes other than `free` need `topic_id`. The student needs notes first.
 
 #### 6.2 Audio (binary frames)
 - Browser to server: mic audio, PCM16 mono **16 kHz**, small chunks (about 20 to 40 ms). Capture with an AudioWorklet, `echoCancellation`, `noiseSuppression`, `autoGainControl`.
@@ -1109,7 +1151,8 @@ never assumes gender and never says bhai/yaar/dost. These rules live in `backend
   tutor's tone reading (default 0.5). A confident wrong answer is a stronger misconception: confidence at least 0.7 means severity "high", 0.4 "medium", else "low".
 - **Misconceptions** have a label from a fixed list (`prompts/misconception_taxonomy.md`) and are marked resolved when that topic is next answered right.
 - **Revision spacing**: topic mastery under 40 returns after 1 day, under 60 after 2, under 75 after 4, under 90 after 7, otherwise 14. Never-practised topics are "new", not "due".
-- **Streak**: consecutive days with an answer, a voice session with turns, or a flashcard review; a streak survives until the day is over.
+- **Streak**: consecutive days with an answer (typed or written), a voice session with turns, a flashcard review, or 15 minutes of study time; a streak survives until the day is over.
+- **Study timer**: a stretch under 30 seconds is dropped; after 3 hours a running stopwatch asks "Still studying?"; a stretch over 12 hours or older than 60 days is refused.
 - **Flashcards**: Leitner boxes 0 to 5 returning after 0, 1, 3, 7, 14, 30 days. Knew it moves up one box, did not know resets to 0.
 - **Viva**: 5 questions, 0 to 2 marks each in half marks, total out of 10. An answer that does not address the question scores 0. At least 1 mark counts as "right" for mastery.
 - **Debate**: each student argument gets evidence, logic, rebuttal (0 to 10) and their mean; the verdict is a draw when the final scores are within 0.5.

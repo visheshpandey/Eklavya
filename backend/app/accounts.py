@@ -99,7 +99,7 @@ def change_password(user_id: int, current: str, new: str) -> dict:
 
 
 # rows that belong to the user directly; documents (with their topics, notes and questions) are removed first
-_USER_TABLES = ("learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "agent_logs", "learner_state",
+_USER_TABLES = ("study_times", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "agent_logs", "learner_state",
                 "boards", "flashcards", "password_resets", "push_subscriptions", "doubts", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports")
 
 
@@ -136,7 +136,7 @@ def erase_user(user_id: int) -> None:
 # ---------------------------------------------------------------- a guest becomes a student with an account
 # Tables whose rows move from the guest to the account. Every table with a user_id column is listed here or in NOT_ADOPTED
 # (tests/test_adopt_guest.py checks it), so adding a table forces a decision instead of silently losing a student's data.
-ADOPTED_TABLES = ("documents", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "learner_state", "mastery_events",
+ADOPTED_TABLES = ("documents", "study_times", "learner_mastery", "quiz_attempts", "misconceptions", "study_missions", "learner_state", "mastery_events",
                   "boards", "flashcards", "doubts", "mock_exams", "voice_sessions", "vivas", "debates", "feedback", "ask_timings", "lesson_notes", "subjects", "revision_sheets", "papers", "written_questions", "written_attempts", "reports")
 NOT_ADOPTED = ("agent_logs", "password_resets", "push_subscriptions", "group_members", "challenges", "challenge_attempts")
 
@@ -147,7 +147,7 @@ def adopt_guest(guest_id: int, user_id: int, copy_settings: bool = True) -> dict
     The sample notes, and the progress made on them, are dropped instead: they are for trying the app, never part of a real account.
     Rows move in one transaction, so a failure leaves everything with the guest. Topics, chunks and questions follow their document
     (their ids do not change). Returns {"notes": how many files came along}."""
-    guest = db.one("SELECT preferred_language, daily_study_minutes, target_exam_date, guest_since FROM users WHERE id = ?", (guest_id,))
+    guest = db.one("SELECT preferred_language, daily_study_minutes, study_goal_minutes, target_exam_date, guest_since FROM users WHERE id = ?", (guest_id,))
     if not guest or not guest["guest_since"] or guest_id in (user_id, settings.demo_user_id):
         return {"notes": 0}   # only a private guest is ever moved: never a real account, never the shared demo student
     from app.services import demo_seed   # imported here: the demo seed pulls in the agents
@@ -156,10 +156,10 @@ def adopt_guest(guest_id: int, user_id: int, copy_settings: bool = True) -> dict
     with db.get_conn() as conn:
         for table in ADOPTED_TABLES:
             conn.execute(f"UPDATE {table} SET user_id = ? WHERE user_id = ?", (user_id, guest_id))
-        if copy_settings:   # the choices the guest made (language, daily minutes, exam date) become the account's
+        if copy_settings:   # the choices the guest made (language, daily minutes, study target, exam date) become the account's
             conn.execute("UPDATE users SET preferred_language = COALESCE(?, preferred_language), daily_study_minutes = COALESCE(?, daily_study_minutes), "
-                         "target_exam_date = COALESCE(?, target_exam_date) WHERE id = ?",
-                         (guest["preferred_language"], guest["daily_study_minutes"], guest["target_exam_date"], user_id))
+                         "study_goal_minutes = COALESCE(?, study_goal_minutes), target_exam_date = COALESCE(?, target_exam_date) WHERE id = ?",
+                         (guest["preferred_language"], guest["daily_study_minutes"], guest["study_goal_minutes"], guest["target_exam_date"], user_id))
     erase_user(guest_id)   # whatever is left (logs and the like) and the guest's own row
     return {"notes": notes}
 

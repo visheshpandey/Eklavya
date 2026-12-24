@@ -1,6 +1,7 @@
 // Who is using the app: a login token from the backend, or "guest" (a private guest for this browser). Kept in this browser only.
 // Every read and write is guarded: storage can be blocked (private windows), and the app must still start as a guest.
 import { clearOffline } from './offline.js';
+import { clearStudy } from './study-timer.js';
 
 const TOKEN_KEY = 'eklavya.token';
 const USER_KEY = 'eklavya.user';
@@ -46,6 +47,7 @@ export function chooseGuest() {
 export function signOut() {
   resetGuide();
   clearOffline();   // the next person on this phone must not find the last student's cards
+  clearStudy();     // nor their running timer
   write(TOKEN_KEY, null);
   write(USER_KEY, null);
   write(GUEST_KEY, null);
@@ -54,3 +56,5 @@ export function signOut() {
 export const isSignedIn = () => Boolean(getToken());
 /** The login screen shows until the visitor signs in or picks the demo. */
 export const needsLogin = () => !getToken() && read(GUEST_KEY) !== '1';
+/** Whose study time the timer is keeping: unsent stretches only go up with the same student's login. */
+export const studyOwner = () => (isSignedIn() ? `user:${getUser()?.id ?? ''}` : 'guest');

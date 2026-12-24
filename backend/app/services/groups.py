@@ -11,6 +11,7 @@ from app import db
 from app.config import settings
 from app.domain.streak import study_streak
 from app.errors import BadRequestError, NotFoundError
+from app.services import study_time
 from app.services.progress_data import active_days, local_today
 
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I, so a code read aloud is not mistyped
@@ -117,17 +118,26 @@ def points(user_id: int, since: str) -> dict:
     return {"points": total, "correct": correct, "answers": answers["n"] or 0, "cards": cards, "sessions": sessions}
 
 
+def _studying(since: str | None) -> bool:
+    """Is their timer running? A start older than a few hours was most likely forgotten."""
+    return bool(since) and (study_time.utcnow() - study_time.parse(since)).total_seconds() < study_time.LIVE_SECONDS
+
+
 def leaderboard(group_id: int, user_id: int) -> list:
     since = _week_start()
     today = local_today()
-    rows = db.query("SELECT u.id, u.name, u.email FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ?",
-                    (group_id,))
+    rows = db.query("SELECT u.id, u.name, u.email, u.studying_since, m.share_hours FROM group_members m JOIN users u ON u.id = m.user_id "
+                    "WHERE m.group_id = ?", (group_id,))
     board = []
     for row in rows:
         mastery = db.one("SELECT AVG(m.mastery_score) AS a FROM learner_mastery m JOIN topics t ON t.id = m.topic_id "
                          "WHERE m.user_id = ?", (row["id"],))["a"]
-        board.append({"name": display_name(row), "you": row["id"] == user_id, **points(row["id"], since),
-                      "streak": study_streak(active_days(row["id"]), today), "mastery": round(mastery or 0)})
+        entry = {"name": display_name(row), "you": row["id"] == user_id, **points(row["id"], since),
+                 "streak": study_streak(active_days(row["id"]), today), "mastery": round(mastery or 0)}
+        if row["share_hours"]:   # study time is shown only for members who turned it on
+            entry["week_minutes"] = study_time.week_minutes(row["id"])
+            entry["studying"] = _studying(row["studying_since"])
+        board.append(entry)
     board.sort(key=lambda r: (-r["points"], -r["streak"], r["name"].lower()))
     for rank, row in enumerate(board, start=1):
         row["rank"] = rank
@@ -145,8 +155,15 @@ def detail(user_id: int, group_id: int) -> dict:
                                                   (user_id,))}
     notes = [{"document_id": r["document_id"], "file_name": r["file_name"], "topics": r["topics"], "shared_by": display_name(r),
               "mine": r["shared_by"] == user_id, "added": r["document_id"] in copied, "shared_at": r["shared_at"]} for r in shared]
+    mine = db.one("SELECT share_hours FROM group_members WHERE group_id = ? AND user_id = ?", (group_id, user_id))
     return {"id": group["id"], "name": group["name"], "code": group["code"], "owner": group["owner_id"] == user_id,
-            "leaderboard": leaderboard(group_id, user_id), "notes": notes, "points": POINTS}
+            "share_hours": bool(mine and mine["share_hours"]), "leaderboard": leaderboard(group_id, user_id), "notes": notes, "points": POINTS}
+
+
+def set_share_hours(user_id: int, group_id: int, on: bool) -> dict:
+    _member(user_id, group_id)
+    db.execute("UPDATE group_members SET share_hours = ? WHERE group_id = ? AND user_id = ?", (int(on), group_id, user_id))
+    return detail(user_id, group_id)
 
 
 def share(user_id: int, group_id: int, document_id: int) -> dict:

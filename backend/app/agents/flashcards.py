@@ -7,7 +7,7 @@ from app.agents.logger import log_agent
 from app.ai.gemini import extract_list, llm_json
 from app.domain import retrieval
 from app.errors import LLMError, NotFoundError
-from app.services import access
+from app.services import access, study_time
 
 SYSTEM = "You write short, exam-useful flashcards from study notes. Respond with valid JSON only."
 CARDS_PER_TOPIC = 6
@@ -112,6 +112,7 @@ def review(user_id: int, card_id: int, knew: bool, today: date, hard: bool = Fal
     due = today + timedelta(days=BOX_DAYS[box])
     db.execute("UPDATE flashcards SET box = ?, due_on = ?, reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
                (box, due.isoformat(), card_id))
+    study_time.touch(user_id, "cards", card.get("topic_id"))
     result = {"id": card_id, "box": box, "due_on": due.isoformat(), "due_count": len(due_cards(user_id, today))}
     if card.get("topic_id") is not None:   # the rating is evidence about the topic: "Again" lowers it, "Got it" raises it
         from app.services import mastery_log

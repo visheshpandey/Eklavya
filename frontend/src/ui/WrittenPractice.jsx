@@ -77,9 +77,10 @@ function OneQuestion({ topicId }) {
   const [via, setVia] = useState('typed');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  const shownAt = useRef(0);   // how long the answer took goes into the study record
   const run = async (task) => { setBusy(true); try { await task(); } catch (err) { notifier.error(err); } finally { setBusy(false); } };
-  const get = () => run(async () => { setQ(await backend.writtenQuestion(topicId, marks)); setAnswer(''); setVia('typed'); setResult(null); });
-  const submit = () => run(async () => setResult(await backend.writtenAnswer(q.question_id, answer, via)));
+  const get = () => run(async () => { setQ(await backend.writtenQuestion(topicId, marks)); setAnswer(''); setVia('typed'); setResult(null); shownAt.current = Date.now(); });
+  const submit = () => run(async () => setResult(await backend.writtenAnswer(q.question_id, answer, via, Math.min(3600, Math.round((Date.now() - shownAt.current) / 1000)))));
   if (!q) {
     return (
       <>
@@ -121,9 +122,11 @@ function WholePaper({ subjectId }) {
     handed.current = true;
     setBusy(true);
     const out = {};
+    const used = Math.max(0, Math.round(paper.total_marks * 1.5) * 60 - Math.max(0, left));   // the sitting is counted once, with the last answer
+    const lastAnswered = paper.questions.filter((q) => (answers[q.question_id] ?? '').trim()).at(-1)?.question_id;
     for (const q of paper.questions) {
       const text = (answers[q.question_id] ?? '').trim();
-      try { out[q.question_id] = text ? await backend.writtenAnswer(q.question_id, text) : { score: 0, max: q.marks, note: '', covered: [], missing: [], model_answer: '' }; }
+      try { out[q.question_id] = text ? await backend.writtenAnswer(q.question_id, text, 'typed', q.question_id === lastAnswered ? used : 0) : { score: 0, max: q.marks, note: '', covered: [], missing: [], model_answer: '' }; }
       catch (err) { notifier.error(err); out[q.question_id] = { score: 0, max: q.marks, note: '', covered: [], missing: [], model_answer: '' }; }
     }
     setResults(out);

@@ -11,6 +11,7 @@ import { ConceptMap } from './progress/ConceptMap.jsx';
 import { Alerts, DecisionLog, History, MissionCard, Results } from './progress/lists.jsx';
 import { MockExam } from './progress/MockExam.jsx';
 import { StudyPack } from './progress/StudyPack.jsx';
+import { StudyDiary, WeekReport } from './progress/StudyRecord.jsx';
 
 const BADGE_ICONS = { fire: 'fire', trophy: 'trophy', cards: 'cards', microphone: 'microphone', users: 'student', chat: 'chats-circle' };
 
@@ -94,6 +95,7 @@ export default function Progress() {
         <StudyPack />
       </div>
       <StatTiles />
+      <div className="two study-record"><WeekReport /><StudyDiary /></div>
       <MissionCard showWeakest />
       <div className="section"><div><span className="mono">{t('pg.map')}</span><h2 className="section-title">{t('pg.mapText')}</h2></div></div>
       <section className="block wide" aria-labelledby="h-map"><h3 id="h-map" className="visually-hidden">{t('progress.map')}</h3><ConceptMap /></section>

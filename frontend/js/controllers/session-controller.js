@@ -225,7 +225,8 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
     store.dispatch(actions.celebrated({ id: ++celebrationId, text: text ?? t('celebrate.mastery', language(), { topic, n: round1(delta) }) }));
   }
 
-  /** Start a session. `topicId` is required for every mode except free; `debate` is {side, motion, style} for debates. */
+  /** Start a session. `topicId` is required for every mode except free; `debate` is {side, motion, style} for debates, or
+   *  {about: 'week'} for a free talk about the study week. */
   async function start(mode = SESSION_MODE.FREE, topicId = null, debate = {}) {
     clearTimers();
     typed?.stop();
@@ -238,7 +239,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
     progress = { asked: [], results: [] };
     if ((preferText || typeOnly) && typed && await fallbackToText('chosen')) return;   // text only, on request: the voice is not started
     try {
-      await voice.start({ userId, lang: getLanguage(), mode, topicId, side: debate.side, motion: debate.motion, style: debate.style, tutor: getTutor() });
+      await voice.start({ userId, lang: getLanguage(), mode, topicId, side: debate.side, motion: debate.motion, style: debate.style, tutor: getTutor(), ...(debate.about ? { about: debate.about } : {}) });
     } catch (err) {
       if (err?.code === 'mic' && await fallbackToText('mic')) return;   // no microphone (or not allowed): the test still works by typing
       if (await fallbackToText('failed')) return;                        // the voice would not connect: the room still works, in text, with one line saying why
@@ -322,7 +323,7 @@ export function createSessionController({ store, notes, notifier, getLanguage, g
       store.dispatch(actions.sessionResumed());
       try {
         await voice.start({ userId, lang: getLanguage(), mode: lastStart.mode, topicId: lastStart.topicId, side: lastStart.debate.side,
-          motion: lastStart.debate.motion, style: lastStart.debate.style, tutor: getTutor(), resume: true });
+          motion: lastStart.debate.motion, style: lastStart.debate.style, tutor: getTutor(), resume: true, ...(lastStart.debate.about ? { about: lastStart.debate.about } : {}) });
       } catch (err) {
         store.dispatch(actions.connectionLost({ code: 'upstream_unavailable', retryable: true }));
         notifier.error(err);

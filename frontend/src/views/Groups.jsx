@@ -8,6 +8,7 @@ import { detailText } from '../../js/lib/leaderboard-row.js';
 import { youName } from '../../js/lib/weakest.js';
 import { masteryHistory } from '../../js/lib/mastery-history.js';
 import { isSignedIn } from '../../js/lib/session.js';
+import { minutesText } from '../../js/lib/study-format.js';
 
 function Row({ row, points }) {
   return (
@@ -35,6 +36,30 @@ function useTask() {
 const copy = async (text) => { try { await navigator.clipboard.writeText(text); notifier.success('Code copied.'); } catch { notifier.success(`The code is ${text}`); } };
 const Alert = ({ text }) => <p className="auth-error" role="alert" hidden={!text}>{text}</p>;
 
+/** Who studied how long this week: only members who turned sharing on. */
+function GroupHours({ group, run, setCurrent }) {
+  const { t, language } = useT();
+  const sharing = group.leaderboard.filter((r) => r.week_minutes !== undefined).sort((a, b) => b.week_minutes - a.week_minutes);
+  return (
+    <>
+      <h4>{t('group.hoursTitle')}</h4>
+      <label className="group-share">
+        <input type="checkbox" checked={Boolean(group.share_hours)} onChange={(e) => run(async () => setCurrent(await backend.shareHours(group.id, e.target.checked)))} />
+        <span>{t('group.share')}</span>
+      </label>
+      <p className="hint">{t('group.shareHint')}</p>
+      {sharing.length ? (
+        <ul className="list">{sharing.map((r) => (
+          <li className="shared-note" key={r.rank}>
+            <span><strong>{r.you ? youName(r.name) : r.name}</strong>{r.studying && <span className="meta-chip">{t('group.studying')}</span>}</span>
+            <span className="tnum">{minutesText(r.week_minutes, language)}</span>
+          </li>
+        ))}</ul>
+      ) : <p className="empty">{t('group.noHours')}</p>}
+    </>
+  );
+}
+
 function GroupDetail({ group, documents, run, setCurrent, reloadList }) {
   const [doc, setDoc] = useState('');
   const open = async () => setCurrent(await backend.group(group.id));
@@ -44,6 +69,7 @@ function GroupDetail({ group, documents, run, setCurrent, reloadList }) {
       <h4>This week</h4>
       <ol className="leaderboard">{group.leaderboard.map((r) => <Row key={r.rank} row={r} points={`${r.points} pts`} />)}</ol>
       <p className="hint">{`Points this week: ${group.points.correct} for a right answer, ${group.points.answer} for any answer, ${group.points.card} per flashcard, ${group.points.session} per voice session.`}</p>
+      <GroupHours group={group} run={run} setCurrent={setCurrent} />
       <h4>Shared notes</h4>
       {group.notes.length ? (
         <ul className="list">

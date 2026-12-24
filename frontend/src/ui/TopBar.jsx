@@ -12,6 +12,7 @@ import { loadTutor, saveTutor } from '../../js/lib/tutor.js';
 import { plainCount } from '../../js/lib/progress-text.js';
 import { streakNote } from '../../js/lib/streak.js';
 import { Icon } from './Icon.jsx';
+import { TimerPill } from './StudyTimer.jsx';
 import { TABS } from '../tabs.js';
 
 const THEME_ICON = { system: 'desktop', light: 'sun', dark: 'moon' };
@@ -53,6 +54,7 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
     <>
       <header className="top">
         <span className="mono brand-top">Eklavya / <b>{crumb}</b></span>
+        <TimerPill />   {/* beside the name, not among the buttons: a phone has no room left in that row */}
         <div className="topacts">
           <label className="visually-hidden" htmlFor="lang">Tutor language</label>
           <select id="lang" className="select" value={language} onChange={(event) => store.dispatch(actions.languageChanged(event.target.value))}>
@@ -85,7 +87,7 @@ export function TopBar({ onAccount, onSearch, onSignIn, onTour, signedIn }) {
           </button>
           <button id="btnMore" className="icon-btn" type="button" aria-expanded={menu} aria-controls="topMenu" aria-label="Settings: tutor, language, display"
             onClick={() => setMenu(!menu)}><span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>⋯</span></button>
-          {!signedIn && <button className="btn btn-primary" type="button" onClick={onSignIn}>{t('top.signIn')}</button>}
+          {!signedIn && <button id="btnSignIn" className="btn btn-primary" type="button" onClick={onSignIn}>{t('top.signIn')}</button>}
           <button className="icon-btn top-account" hidden={!signedIn} type="button" aria-label="Account" onClick={onAccount}><Icon name="user" size={18} /></button>
           <button className="btn btn-secondary" type="button" aria-label={t('cmd.trigger')} aria-keyshortcuts="Control+K Meta+K" onClick={onSearch}>
             <Icon name="magnifying-glass" size={16} /><span className="cmd-trigger-text">{t('cmd.search')}</span>

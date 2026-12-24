@@ -62,3 +62,10 @@ test('count-up can be stopped, and then it stops updating', () => {
   time = 200; pending?.();
   assert.equal(seen.length, before);
 });
+
+test('the update callback can stop the count from its very first call (a number that changed before it was seen)', () => {
+  let frames = 0; const seen = [];
+  countUp({ from: 0, to: 10, onUpdate: (v, stop) => { seen.push(v); stop(); }, frame: () => { frames += 1; }, now: () => 0 });
+  assert.deepEqual(seen, [0]);
+  assert.equal(frames, 0);
+});

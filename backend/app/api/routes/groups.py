@@ -2,7 +2,7 @@
 from fastapi import APIRouter
 
 from app import auth
-from app.api.schemas import ChallengeCreate, ChallengePlay, GroupCreate, GroupJoin, GroupShare
+from app.api.schemas import ChallengeCreate, ChallengePlay, GroupCreate, GroupJoin, GroupShare, ShareHours
 from app.services import challenges, groups
 
 router = APIRouter()
@@ -26,6 +26,11 @@ def join_group(req: GroupJoin, user_id: int = auth.CurrentUser):
 @router.get("/api/groups/{group_id}")
 def group_detail(group_id: int, user_id: int = auth.CurrentUser):
     return groups.detail(user_id, group_id)
+
+
+@router.put("/api/groups/{group_id}/share-hours")
+def share_hours(group_id: int, req: ShareHours, user_id: int = auth.CurrentUser):
+    return groups.set_share_hours(user_id, group_id, req.on)
 
 
 @router.delete("/api/groups/{group_id}/members/me")

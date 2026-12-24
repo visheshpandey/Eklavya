@@ -30,6 +30,8 @@ def delete_document(user_id: int, document_id: int) -> None:
             for table in _PROGRESS_TABLES:
                 conn.execute(f"DELETE FROM {table} WHERE user_id = ? AND topic_id IN ({marks})", (user_id, *topic_ids))
             conn.execute(f"DELETE FROM quiz_questions WHERE topic_id IN ({marks})", topic_ids)
+            # study hours are never deleted with notes: only the link to the topic goes
+            conn.execute(f"UPDATE study_times SET topic_id = NULL WHERE user_id = ? AND topic_id IN ({marks})", (user_id, *topic_ids))
         conn.execute("DELETE FROM chunk_embeddings WHERE chunk_id IN (SELECT id FROM chunks WHERE document_id = ?)", (document_id,))
         conn.execute("DELETE FROM chunks WHERE document_id = ?", (document_id,))
         conn.execute("DELETE FROM topics WHERE document_id = ?", (document_id,))

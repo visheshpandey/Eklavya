@@ -1,4 +1,4 @@
-"""WS /ws/voice?lang=hinglish[&token=<login token>&mode=...&topic_id=N&side=for|against&motion=...&style=tough|friendly]:
+"""WS /ws/voice?lang=hinglish[&token=<login token>&mode=...&topic_id=N&side=for|against&motion=...&style=tough|friendly&tz=...]:
 live voice tutor over Gemini Live.
 
 mode=learn   teach the chosen topic step by step (from its own notes), then run a short voice test
@@ -10,8 +10,10 @@ mode=debate  the student debates the tutor about the chosen topic; side=for|agai
              style=tough|friendly sets how hard the tutor pushes
 tutor=mentor|senior   the tutor's personality and voice (calm mentor, friendly senior)
 (default)    open conversation across all of the student's notes
+about=week   (with the default mode) a talk about the student's study week
+tz=Zone      the student's timezone, for "today" and "this week" (a socket cannot send the X-Timezone header)
 standby=1    pre-connect: the socket opens at once and answers {"type": "standby"}, then waits (up to 10 minutes) for
-             {"type": "start", lang, mode, topic_id, side, motion, style, tutor, resume}; those values replace the ones in the URL.
+             {"type": "start", lang, mode, topic_id, side, motion, style, tutor, resume, about}; those values replace the ones in the URL.
              The page opens it when the Study room opens, so the connection is ready when the student picks a mode. No microphone,
              no Gemini session and no voice minutes are used until "start" arrives.
 """
@@ -25,6 +27,7 @@ from app.ai import live
 from app.api.limits import caller
 from app.errors import RateLimitedError
 from app.services import rate_limit, voice_limit
+from app.services.progress_data import use_timezone
 
 router = APIRouter()
 MAX_MOTION_CHARS = 200
@@ -49,8 +52,10 @@ async def _wait_for_start(ws: WebSocket):
 
 @router.websocket("/ws/voice")
 async def voice(ws: WebSocket, user_id: int = auth.CurrentUser, lang: str = "hinglish", mode: str = "free", topic_id: int = None,
-                side: str = "for", motion: str = "", style: str = "tough", tutor: str = "mentor", resume: str = "", standby: int = 0):
+                side: str = "for", motion: str = "", style: str = "tough", tutor: str = "mentor", resume: str = "", standby: int = 0,
+                about: str = "", tz: str = ""):
     await ws.accept()
+    use_timezone(tz)
     if await asyncio.to_thread(voice_limit.reached, user_id):
         await ws.send_json({"type": "error", "code": "daily_limit", "retryable": False, "message": live.ERROR_MESSAGES["daily_limit"]})
         await ws.close()
@@ -66,6 +71,9 @@ async def voice(ws: WebSocket, user_id: int = auth.CurrentUser, lang: str = "hin
             return
         lang, mode, tutor, resume = str(start.get("lang", lang)), str(start.get("mode", mode)), str(start.get("tutor", tutor)), str(start.get("resume", "") or "")
         side, motion, style = str(start.get("side", side)), str(start.get("motion", motion) or ""), str(start.get("style", style))
+        about = str(start.get("about", about) or "")
+        if start.get("tz"):
+            use_timezone(str(start["tz"]))
         try:
             topic_id = int(start["topic_id"]) if start.get("topic_id") else None
         except (TypeError, ValueError):
@@ -97,7 +105,8 @@ async def voice(ws: WebSocket, user_id: int = auth.CurrentUser, lang: str = "hin
     if focus and mode in ("learn", "test", "revise"):   # write the test questions while the lesson runs, so the test starts without a pause
         prefetch = asyncio.create_task(asyncio.to_thread(quiz.warm_up, focus["id"]))   # noqa: F841 - kept referenced until done
     session = live.LiveTutorSession(ws, user_id, lang.lower(), focus["document_id"] if focus else None, topics,
-                                    connect=live.default_connect, mode=mode if focus else "free", focus_topic=focus, debate=debate, tutor=tutor)
+                                    connect=live.default_connect, mode=mode if focus else "free", focus_topic=focus, debate=debate, tutor=tutor,
+                                    about="week" if about == "week" else "")
     saved = live.take_resume(resume, user_id)
     if saved:   # the browser's connection dropped and it is back: carry on where the call was
         session.restore(saved)

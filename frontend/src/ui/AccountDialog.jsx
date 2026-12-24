@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { backend } from '../core.js';
 import { deviceSubscribed, pushSupported, subscribeDevice, unsubscribeDevice } from '../../js/lib/push.js';
 import { signOut } from '../../js/lib/session.js';
+import { timer } from '../study.js';
 import { Icon } from './Icon.jsx';
 
 const home = () => { const url = new URL(location.href); url.hash = ''; location.replace(url.href); };
 const leave = async () => {   // sign out: this device stops getting the old account's reminders
   try { const old = await unsubscribeDevice(); if (old) await backend.pushUnsubscribe(old); } catch { /* signing out still works */ }
+  timer.end();   // a running study clock stops here, and while we still have the login its time is sent and friends stop seeing "studying now"
+  await Promise.race([timer.flush(false), new Promise((done) => setTimeout(done, 4000))]);
   signOut();
   home();
 };

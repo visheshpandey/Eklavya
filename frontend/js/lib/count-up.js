@@ -9,23 +9,25 @@ export const easeOut = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 export const valueAt = (from, to, elapsed, duration) => (duration <= 0 ? to : from + (to - from) * easeOut(elapsed / duration));
 
 /**
- * @param {{from: number, to: number, ms?: number, onUpdate: (value: number) => void, reduce?: boolean,
+ * onUpdate gets `stop` as well: it is first called before countUp returns, so it cannot use the returned function yet.
+ * @param {{from: number, to: number, ms?: number, onUpdate: (value: number, stop: () => void) => void, reduce?: boolean,
  *   frame?: (fn: Function) => any, now?: () => number}} options
  * @returns {() => void} stops the animation
  */
 export function countUp({ from, to, ms = 700, onUpdate, reduce = false, frame = globalThis.requestAnimationFrame?.bind(globalThis), now = () => globalThis.performance?.now?.() ?? Date.now() }) {
-  if (reduce || !frame || from === to) { onUpdate(to); return () => {}; }
-  const started = now();
   let stopped = false;
-  onUpdate(from);
+  const stop = () => { stopped = true; };
+  if (reduce || !frame || from === to) { onUpdate(to, stop); return stop; }
+  const started = now();
+  onUpdate(from, stop);
   const tick = () => {
     if (stopped) return;
     const elapsed = now() - started;
-    onUpdate(elapsed >= ms ? to : valueAt(from, to, elapsed, ms));
-    if (elapsed < ms) frame(tick);
+    onUpdate(elapsed >= ms ? to : valueAt(from, to, elapsed, ms), stop);
+    if (elapsed < ms && !stopped) frame(tick);
   };
-  frame(tick);
-  return () => { stopped = true; };
+  if (!stopped) frame(tick);
+  return stop;
 }
 
 /** "47.3%" from a number being animated. */

@@ -11,7 +11,7 @@ from app.ai.gemini import llm_json
 from app.domain import marking, retrieval
 from app.domain.mastery import marked_update
 from app.errors import BadRequestError, LLMError, NotFoundError
-from app.services import access, mastery_log
+from app.services import access, mastery_log, study_time
 
 log = logging.getLogger(__name__)
 SYSTEM = "You are a fair college examiner. Return JSON only."
@@ -129,7 +129,9 @@ def get_question(user_id: int, question_id: int) -> dict:
     return _public(_own_question(user_id, question_id))
 
 
-def mark(user_id: int, question_id: int, answer: str, via: str = "typed") -> dict:
+def mark(user_id: int, question_id: int, answer: str, via: str = "typed", seconds: int | None = None) -> dict:
+    """Mark one answer. ``seconds`` is how long the student spent writing it (None: estimated from the marks; 0: not counted,
+    as for every answer of a paper but the one that carries the whole sitting)."""
     row = _own_question(user_id, question_id)
     answer = (answer or "").strip()[:MAX_ANSWER_CHARS]
     via = via if via in ("typed", "spoken", "photo") else "typed"
@@ -164,6 +166,9 @@ Return JSON: {{"covered": [{{"id": 1, "quote": "the student's own words that cov
     db.execute("INSERT INTO written_attempts (user_id, question_id, topic_id, answer, via, score, max_marks, covered, missing, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                (user_id, question_id, row["topic_id"], answer, via, score, row["marks"], db.dumps([{**p, "quote": quotes.get(p["id"], "")} for p in points if p["id"] in set(covered)]),
                 db.dumps(missing), note))
+    if reason is None:
+        study_time.add_ending_now(user_id, "written", row["marks"] * 90 if seconds is None else seconds,
+                                  subject_id=row.get("subject_id"), topic_id=row["topic_id"])
     change = None
     if row["topic_id"] and reason != "No answer was written.":
         before = mastery_log.current(user_id, row["topic_id"])

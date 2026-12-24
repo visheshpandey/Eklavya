@@ -65,8 +65,8 @@ function start() {
       const format = (value) => `${full.slice(0, match.index)}${String(Math.round(value)).padStart(width, '0')}${full.slice(match.index + match[0].length)}`;
       let written = (text.nodeValue = format(0));
       onSeen(node, () => {
-        const stop = countUp({ from: 0, to: target, ms: 1100, onUpdate: (value) => {
-          if (text.nodeValue !== written) { stop?.(); written = null; return; }   // React wrote a new value: leave it
+        countUp({ from: 0, to: target, ms: 1100, onUpdate: (value, stop) => {
+          if (text.nodeValue !== written) { stop(); written = null; return; }   // React wrote a new value: leave it
           written = text.nodeValue = value === target ? full : format(value);
         } });
       });
@@ -88,7 +88,8 @@ function start() {
       const target = parseFloat(circle.style.strokeDashoffset);
       if (Number.isNaN(target) || !shown(circle) || !first(circle, 'ring') || !once(`ring|${target}`)) continue;
       circle.style.strokeDashoffset = String(parseFloat(circle.style.strokeDasharray));
-      onSeen(circle, () => gsap.to(circle.style, { strokeDashoffset: target, duration: 1.4, ease: 'power3.out' }));
+      const emptied = circle.style.strokeDashoffset;
+      onSeen(circle, () => { if (circle.style.strokeDashoffset === emptied) gsap.to(circle.style, { strokeDashoffset: target, duration: 1.4, ease: 'power3.out' }); });   // else React wrote a new value: leave it
     }
   }
 
@@ -192,8 +193,8 @@ function start() {
         const full = text.nodeValue;
         let written = full;
         quote.setAttribute('aria-label', full);
-        const stop = countUp({ from: 0, to: full.length, ms: Math.min(2200, full.length * 30), onUpdate: (n) => {
-          if (text.nodeValue !== written) { stop?.(); return; }
+        countUp({ from: 0, to: full.length, ms: Math.min(2200, full.length * 30), onUpdate: (n, stop) => {
+          if (text.nodeValue !== written) { stop(); return; }
           written = text.nodeValue = n >= full.length ? full : full.slice(0, Math.round(n));
           if (n >= full.length) quote.removeAttribute('aria-label');
         } });

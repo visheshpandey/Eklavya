@@ -141,6 +141,7 @@ def drop(subject_id: int) -> None:
     db.execute("DELETE FROM papers WHERE subject_id = ?", (subject_id,))
     db.execute("DELETE FROM revision_sheets WHERE subject_id = ?", (subject_id,))
     db.execute("DELETE FROM units WHERE subject_id = ?", (subject_id,))
+    db.execute("UPDATE study_times SET subject_id = NULL WHERE subject_id = ?", (subject_id,))   # the hours stay
     db.execute("DELETE FROM subjects WHERE id = ?", (subject_id,))
 
 

@@ -13,6 +13,7 @@ import { getUser } from '../../js/lib/session.js';
 import { agentLine, replanNote } from '../../js/lib/planner.js';
 import { Icon } from '../ui/Icon.jsx';
 import { openCram } from '../ui/CramDialog.jsx';
+import { StudyCard } from '../ui/StudyTimer.jsx';
 import { useHeroBook } from '../motion.js';
 
 const QUOTES = [
@@ -295,6 +296,7 @@ export default function Today() {
     <section id="panel-today" className="panel" role="tabpanel" aria-labelledby="tab-today">
       <Head today={today} />
       {ready ? <Hero today={today} dashboard={dashboard} steps={steps} /> : <div id="todayHero"><div className="skeleton sk-hero" role="status" aria-label={t('home.loading')} /></div>}
+      <StudyCard />
       <div className="section"><div><span className="mono">{t('pg.route')}</span><h2 className="section-title">{t('pg.oneStep')}</h2></div></div>
       <div className="two">
         {ready ? <Route steps={steps} /> : <section className="card" id="route"><span className="skeleton sk-line" />{[1, 2, 3].map((n) => <span key={n} className="skeleton sk-step" />)}</section>}

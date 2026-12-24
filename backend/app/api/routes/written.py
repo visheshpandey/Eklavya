@@ -53,7 +53,7 @@ def make_paper(req: WrittenPaper, user_id: int = auth.CurrentUser, _: None = lim
 
 @router.post("/api/written/{question_id}/answer")
 def answer(question_id: int, req: WrittenAnswer, user_id: int = auth.CurrentUser, _: None = limited("generate")):
-    return written.mark(user_id, question_id, req.answer, req.via)
+    return written.mark(user_id, question_id, req.answer, req.via, req.seconds)
 
 
 @router.post("/api/written/read-photo")

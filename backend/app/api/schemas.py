@@ -168,6 +168,7 @@ class WrittenNew(BaseModel):
 class WrittenAnswer(BaseModel):
     answer: str = Field(max_length=8000)
     via: str = Field(default="typed", max_length=10)
+    seconds: int | None = Field(default=None, ge=0, le=36000)   # time spent writing, for the study record
 
 
 class WrittenPaper(BaseModel):
@@ -190,3 +191,36 @@ class ReportProblem(BaseModel):
 class CramRequest(BaseModel):
     hours: float = Field(gt=0, le=16)
     subject_id: int | None = None
+
+
+class StudyStretch(BaseModel):
+    id: str = Field(min_length=1, max_length=40)   # made by the phone, so a stretch sent twice is saved once
+    start: str = Field(max_length=40)
+    end: str = Field(max_length=40)
+    subject_id: int | None = None
+    topic_id: int | None = None
+
+
+class StudySync(BaseModel):
+    now: str = Field(default="", max_length=40)   # the phone's clock, to put a wrong one right
+    stretches: list[StudyStretch] = Field(default_factory=list, max_length=200)
+    live: bool | None = None   # the timer is running (True) or not (False); None: no news
+
+
+class StudyByHand(BaseModel):
+    day: str = Field(max_length=10)
+    minutes: int = Field(ge=1, le=720)
+    subject_id: int | None = None
+    topic_id: int | None = None
+
+
+class StudyChange(BaseModel):
+    minutes: int = Field(ge=1, le=720)
+
+
+class StudyGoal(BaseModel):
+    minutes: int = Field(ge=15, le=960)
+
+
+class ShareHours(BaseModel):
+    on: bool

@@ -11,6 +11,7 @@ from app import db
 from app.agents import quiz
 from app.config import settings
 from app.errors import BadRequestError, NotFoundError
+from app.services import study_time
 from app.services.groups import CODE_LENGTH, CODE_LETTERS, display_name
 
 QUESTIONS = 5
@@ -71,6 +72,7 @@ def play(user_id: int, code: str, answers: dict, seconds: int) -> dict:
     correct = sum(chosen.get(i + 1) == q["correct"] for i, q in enumerate(questions))
     db.execute("INSERT INTO challenge_attempts (challenge_id, user_id, correct, total, seconds) VALUES (?, ?, ?, ?, ?)",
                (row["id"], user_id, correct, len(questions), min(max(int(seconds), 0), 3600)))
+    study_time.add_ending_now(user_id, "challenge", min(max(int(seconds), 0), 3600))
     return detail(user_id, code)
 
 

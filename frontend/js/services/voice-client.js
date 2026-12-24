@@ -44,6 +44,12 @@ const quiet = (fn) => {
 /** How long the microphone stays closed at the start of a call so the opening greeting is not cut off by its own echo. */
 export const GREETING_GRACE_MS = 12000;
 
+/** The student's timezone, sent with a talk about their week: a socket cannot send the X-Timezone header the other calls use. */
+function zone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+const zoneParam = () => (zone() ? `&tz=${encodeURIComponent(zone())}` : '');
+
 export class VoiceClient {
   /**
    * @param {{onEvent: (event: object) => void, onStatus: (status: string) => void, onLevel?: (level: number) => void}} handlers
@@ -113,7 +119,7 @@ export class VoiceClient {
    * Open the mic and the WebSocket. Rejects with a readable Error if either fails.
    * Resolves quietly (and releases everything) if stop() is called while it is still starting.
    */
-  async start({ userId = 1, lang = 'hinglish', mode = 'free', topicId = null, side = null, motion = '', style = 'tough', tutor = 'mentor', resume = false } = {}) {
+  async start({ userId = 1, lang = 'hinglish', mode = 'free', topicId = null, side = null, motion = '', style = 'tough', tutor = 'mentor', resume = false, about = '' } = {}) {
     if (this.ws) return;
     this.userStopped = false;
     const resumeId = resume ? this.resumeId : null;   // pick the dropped call up where it was
@@ -165,10 +171,10 @@ export class VoiceClient {
       clearInterval(pre.timer);
       ws = pre.ws;
       ws.onclose = ws.onerror = null;
-      ws.send(JSON.stringify({ type: 'start', lang, mode, topic_id: topicId, side: side ?? 'for', motion, style, tutor: tutor === 'senior' ? 'senior' : 'mentor', resume: resumeId ?? '' }));
+      ws.send(JSON.stringify({ type: 'start', lang, mode, topic_id: topicId, side: side ?? 'for', motion, style, tutor: tutor === 'senior' ? 'senior' : 'mentor', resume: resumeId ?? '', about, ...(about ? { tz: zone() } : {}) }));
     } else {
       this.dropStandby();
-      ws = new WebSocket(`${WS_BASE}/ws/voice?${token ? `token=${encodeURIComponent(token)}&` : ''}lang=${encodeURIComponent(lang)}&tutor=${tutor === 'senior' ? 'senior' : 'mentor'}${extra}${resumeId ? `&resume=${encodeURIComponent(resumeId)}` : ''}`);
+      ws = new WebSocket(`${WS_BASE}/ws/voice?${token ? `token=${encodeURIComponent(token)}&` : ''}lang=${encodeURIComponent(lang)}&tutor=${tutor === 'senior' ? 'senior' : 'mentor'}${extra}${resumeId ? `&resume=${encodeURIComponent(resumeId)}` : ''}${about ? `&about=${encodeURIComponent(about)}${zoneParam()}` : ''}`);
     }
     ws.binaryType = 'arraybuffer';
     this.ws = ws;

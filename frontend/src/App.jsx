@@ -13,6 +13,7 @@ import { CommandMenu } from './ui/CommandMenu.jsx';
 import { Onboarding } from './ui/Onboarding.jsx';
 import { CramDialog } from './ui/CramDialog.jsx';
 import { WrittenPractice } from './ui/WrittenPractice.jsx';
+import { StudyHost } from './ui/StudyTimer.jsx';
 import { Tour } from './ui/Tour.jsx';
 import { Announcer, useWakeToast } from './ui/Extras.jsx';
 import { Intro } from './ui/Intro.jsx';
@@ -107,6 +108,7 @@ export function App() {
       <Onboarding />
       <CramDialog />
       <WrittenPractice />
+      <StudyHost />
       {tour && <Tour onClose={() => setTour(false)} />}
       {account && <AccountDialog onClose={() => setAccount(false)} />}
       <AuthDialog request={auth} onClose={() => setAuth(null)} guest={() => { if (!startGuest(signedIn)) setAuth(null); }} />
